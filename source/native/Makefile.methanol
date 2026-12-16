@@ -1,0 +1,18 @@
+CC ?= cc
+CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -pedantic
+SRC = src/methanol_mix.c src/methanol_state.c src/methanol_ui.c
+.PHONY: test clean
+TESTS = build-me/test_mix build-me/test_state build-me/test_properties
+test: $(TESTS)
+	@set -e; for t in $(TESTS); do ./$$t; done
+build-me/test_mix: tests/test_methanol_mix.c $(SRC)
+	@mkdir -p build-me
+	$(CC) $(CFLAGS) -Isrc $(SRC) $< -lm -o $@
+build-me/test_state: tests/test_methanol_state.c $(SRC)
+	@mkdir -p build-me
+	$(CC) $(CFLAGS) -Isrc $(SRC) $< -lm -o $@
+build-me/test_properties: tests/test_methanol_properties.c $(SRC)
+	@mkdir -p build-me
+	$(CC) $(CFLAGS) -Isrc $(SRC) $< -lm -o $@
+clean:
+	rm -rf build-me
