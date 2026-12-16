@@ -47,5 +47,11 @@ class Resources(unittest.TestCase):
     action=int(button.get('action'))-1000
     if 0<=action<len(expected):expected[action]|=1<<pages.index(int(state.get('id')))
   self.assertEqual(masks,expected)
+  groups=re.findall(r'case (\d+): \{\s+const unsigned ids\[\]=\{([^}]+)',native)
+  self.assertEqual(len(groups),9)
+  for bit,ids in groups:
+   page_id=pages[int(bit).bit_length()-1]
+   labels=app.findall(f"hmiStates/hmiState[@id='{page_id}']/components/label")
+   self.assertEqual(set(map(int,ids.split(','))),{int(e.get('model')) for e in labels})
   self.assertEqual((N/'plugin/MEthanol.xml').read_bytes(),(N/'tools/layouts/MEthanol.xml').read_bytes())
 if __name__=='__main__':unittest.main()

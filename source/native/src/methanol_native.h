@@ -52,14 +52,16 @@ public:
     }
     // Call only after explicit settings confirmation, from tick. No writes for unchanged settings.
     bool save(){unsigned char d[ME_PREF_BYTES];if(!me_encode_prefs(&state.prefs,d))return false;if(saved_valid_&&!memcmp(d,saved_,sizeof d))return true;if(!saveSmallFile(prefs_path_,d,sizeof d))return false;memcpy(saved_,d,sizeof d);saved_valid_=true;return true;}
-    void tick(uint64_t now){
-        const bool wanted=state.visible&&state.focused&&(state.parked||state.drive_view)&&!state.blocked&&!state.locked&&(!state.prefs.ethanol_manual||!state.prefs.level_manual);
-        unsigned selected=0;
-        if(!state.prefs.ethanol_manual)selected|=1u<<BD_ETHANOL;
-        if(!state.prefs.level_manual)selected|=1u<<BD_FUEL_LEVEL;
-        bool running=child_>0;reap_worker(child_);
-        if(running&&child_<=0){
-            const bool failed=wanted&&!stopping_;
+    bool wantsWorker()const{
+        return state.visible&&state.focused&&(state.parked||state.drive_view)&&
+               !state.blocked&&!state.locked&&(!state.prefs.ethanol_manual||!state.prefs.level_manual);
+    }
+    // Consume the latest frame and any worker exit before applying a queued lock.
+    void receive(uint64_t now){
+        if(child_<=0)return;
+        reap_worker(child_);
+        if(child_<=0){
+            const bool failed=wantsWorker()&&!stopping_;
             retry_=backoff_.ended(now,2000,failed);
             if(failed){
                 if(!state.prefs.ethanol_manual)state.active_confirmed=0;
@@ -68,6 +70,13 @@ public:
             stopping_=false;
             me_invalidate_live(&state);
         }
+        else if(!stopping_&&wantsWorker())drain(now);
+    }
+    void tick(uint64_t now){
+        const bool wanted=wantsWorker();
+        unsigned selected=0;
+        if(!state.prefs.ethanol_manual)selected|=1u<<BD_ETHANOL;
+        if(!state.prefs.level_manual)selected|=1u<<BD_FUEL_LEVEL;
         if(!wanted){stop();return;}
         if(child_>0&&mask_!=selected){stop();return;}
         if(child_<=0&&fd_>=0&&now>=retry_&&now>=state.opened&&now-state.opened>=1500){
@@ -79,7 +88,6 @@ public:
             if(installed_gateway(worker_,host)){const char *args[]={worker_,"--host",host,"--session","--signals",mask,"--udp-port",port,0};child_=launch(args,-1);if(child_>0){mask_=selected;backoff_.launched(now);}}
             retry_=now+backoff_.pause(2000);if(child_<=0){backoff_.launched(now);retry_=backoff_.ended(now,2000,true);}
         }
-        if(child_>0&&!stopping_)drain(now);
     }
     bool needs_reap()const{return child_>0;}
     void shutdown(){stop();if(fd_>=0){close(fd_);fd_=-1;}}

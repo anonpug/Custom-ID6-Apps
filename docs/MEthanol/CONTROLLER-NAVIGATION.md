@@ -20,6 +20,8 @@ Native input belongs to one focused, visible page. A focus handoff cancels its p
 
 In the offline tester, holding Enter, Escape or OPTION no longer repeats a press. Rotation still repeats. The tester keeps focus on the same action when earlier controls become disabled and restores the dashboard position after camera priority ends.
 
+In Sources, confirm the measured ethanol value and estimated tank level after checking them. A different whole ethanol percentage or a changed live tank percentage requires a fresh confirmation. The native app processes incoming samples before a queued lock. If a reading changes during a confirmation press, check the displayed reading and press again.
+
 ## Native implementation gate
 
 The upstream public SDK (`source/native/sdk/bmw_list.h`) documents visibility and focus events, but does not document a directional-controller event or payload. Do not guess an RHMI event ID or intercept global input. The current native app keeps the normal OPTION/action navigation. Validate directional delivery on supported firmware and the actual controller first, then bind left/right only while settings has focus and up/down only while the dashboard has focus, using the existing Park/PDC/context guards. Do not change fuel settings on a tilt event. Ensure one focus owner, skip disabled controls, restore per-category focus, and preserve rotary/push/BACK navigation as a fallback. Test camera/PDC and focus loss before enabling any native shortcut.

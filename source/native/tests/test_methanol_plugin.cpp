@@ -11,7 +11,7 @@ HmiTestWrite hmi_test_writes[4096];
 unsigned hmi_test_write_count=0;
 static uint64_t bd_mono_ms(){return hmi_test_now;}
 static me_state *state;
-static unsigned saves, ticks, ring;
+static unsigned saves, ticks, ring, incoming;
 
 #define METHANOL_NATIVE_H
 class MEthanolNative {
@@ -22,6 +22,12 @@ public:
     void shutdown(){}
     void context(bool v,bool f,bool p,bool d,bool b,uint64_t now){me_context_mode(&state,v,f,p,d,b,now);}
     bool save(){++saves;return true;}
+    void receive(uint64_t now){
+        if(!incoming)return;
+        me_sample e={(double)incoming,now,1},l={30,now,1};
+        me_samples(&state,now,now,e,l);
+        incoming=0;
+    }
     void tick(uint64_t){++ticks;}
     bool needs_reap()const{return false;}
 };
@@ -96,7 +102,34 @@ int main(){
     app.cds("sensors.PDCStatus","1");app.cds("sensors.PDCStatus","0");
     assert(!state->drive_view);
     app.event(100,1,true);assert(state->drive_view);
-    unsigned before=ticks;app.onFinalize();app.advance(15000);assert(ticks==before);
+    // A page must publish only its own models and stop writing when stable.
+    app.cds("driving.gear","host-park");
+    app.event(100,11,false);
+    const unsigned pages[]={520,522,523,524,525,526,527,528};
+    const unsigned counts[]={1,4,5,4,3,3,1,14};
+    for(unsigned i=0;i<sizeof pages/sizeof pages[0];++i){
+        unsigned start=hmi_test_write_count;
+        app.event(pages[i],11,true);app.event(pages[i],1,true);
+        app.advance(hmi_test_now+2200);
+        assert(hmi_test_write_count-start==counts[i]);
+        for(unsigned j=start+3;j<hmi_test_write_count;++j)
+            assert(hmi_test_writes[j].at>hmi_test_writes[j-3].at);
+        app.advance(hmi_test_now+1000);
+        assert(hmi_test_write_count-start==counts[i]);
+        app.event(pages[i],11,false);
+    }
+    app.event(523,11,true);app.event(523,1,true);
+    state->prefs.capacity=60;
+    incoming=30;app.advance(hmi_test_now+100);
+    app.event(0,1024,false);incoming=31;app.advance(hmi_test_now+100);
+    assert(!state->active_confirmed);
+    app.event(0,1024,false);app.event(0,1025,false);app.event(0,1026,false);
+    app.advance(hmi_test_now+100);
+    assert(me_get(state,hmi_test_now).phase==ME_READY);
+    app.event(521,11,true);app.event(521,1,true);
+    app.event(0,1005,false);incoming=32;app.advance(hmi_test_now+100);
+    assert(!state->locked&&!state->active_confirmed&&!state->prefs.history_count);
+    unsigned before=ticks;app.onFinalize();app.advance(hmi_test_now+3000);assert(ticks==before);
     pluginAppInfo.destroy(&app);
     puts("MEthanol dispatcher, rotary focus, write budget and preemption passed");
 }

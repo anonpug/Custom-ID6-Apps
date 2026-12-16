@@ -52,6 +52,8 @@ int me_confirm(me_state *s,unsigned active,unsigned pump,unsigned tank,uint64_t 
  v=me_get(s,now);
  /* A new confirmation must refer to a present reading, never a blank or stale screen. */
  if((active&&!s->active_confirmed&&!v.has_ethanol)||(tank&&!s->tank_confirmed&&!v.has_level))return 0;
+ if(active&&!s->active_confirmed)s->confirmed_ethanol=s->ethanol.value;
+ if(tank&&!s->tank_confirmed)s->confirmed_level=s->level.value;
  s->active_confirmed=!!active;s->pump_confirmed=!!pump;s->tank_confirmed=!!tank;return 1;
 }
 static int fresh(me_sample x,uint64_t now,uint64_t opened,uint64_t max_age){return x.valid && x.at>=opened && x.at<=now && now-x.at<max_age && range(x.value,0,100);}
@@ -110,7 +112,13 @@ void me_samples(me_state *s,uint64_t now,uint64_t at,me_sample e,me_sample l){
  s->last_frame=at;s->ethanol=e;s->level=l;
  if(e.at>at||!fresh(e,now,s->opened,6500))s->ethanol.valid=0;
  if(l.at>at||!fresh(l,now,s->opened,3500)){s->level.valid=0;s->capacity_count=0;s->capacity_level_at=0;}
- if(!s->prefs.level_manual&&!s->level.valid)s->tank_confirmed=0;
+ /* Keep the original confirmation as the reference, even across page
+    switches. A series of small changes must not move that reference. */
+ if(!s->prefs.level_manual&&(!s->level.valid||s->level.value!=s->confirmed_level))
+  s->tank_confirmed=0;
+ if(!s->prefs.ethanol_manual&&s->ethanol.valid&&
+    floor(s->ethanol.value+.5)!=floor(s->confirmed_ethanol+.5))
+  s->active_confirmed=0;
  if(!s->ethanol.valid){
   if(!s->prefs.ethanol_manual)s->active_confirmed=0;
   s->trend_count=0;return;

@@ -34,6 +34,14 @@ int main(void){me_state s;me_prefs p,q;me_view v;me_ui ui;unsigned char d[ME_PRE
  feed(&s,2706);assert(me_confirm(&s,1,1,1,2706));assert(me_get(&s,2706).phase==ME_READY);
  me_context(&s,1,1,1,1,2707);me_context(&s,1,1,1,0,2708);feed(&s,2709);
  assert(me_get(&s,2709).phase==ME_CONFIRM_ETHANOL&&!s.tank_confirmed&&s.pump_confirmed);
+ /* Confirmations cannot silently follow changing live measurements. */
+ assert(me_confirm(&s,1,1,1,2709));
+ me_samples(&s,2710,2710,sample(31,2710),sample(30,2710));
+ assert(!s.active_confirmed&&s.tank_confirmed&&!me_lock(&s,2710));
+ assert(me_confirm(&s,1,1,1,2710));
+ me_context(&s,1,0,1,0,2711);me_context(&s,1,1,1,0,2712);
+ me_samples(&s,2713,2713,sample(31,2713),sample(35,2713));
+ assert(s.active_confirmed&&!s.tank_confirmed&&!me_lock(&s,2713));
  /* No vehicle-specific tank assumption on first run. */
  me_init(&s);me_context(&s,1,1,1,0,100);feed(&s,200);
  assert(s.prefs.capacity==0);v=me_get(&s,200);assert(v.phase==ME_SET_CAPACITY&&v.has_ethanol&&!v.has_level);

@@ -157,44 +157,127 @@ class MEthanol:public bmw::PluginApp {
       for(unsigned i=0;i<n;i++)applyOne(pending_[i],now);
       pending_count_-=n;memmove(pending_,pending_+n,pending_count_*sizeof pending_[0]);
     }
-    void settingsText(uint64_t now){const me_state &s=native_.state;const me_prefs &p=s.prefs;const double f=p.units?1.:1./3.785411784;const char *u=p.units?"L":"gal";char v[kSettingsCount][96];unsigned budget=3;memset(v,0,sizeof v);const me_view view=me_get(&s,now);
-      snprintf(v[0],96,"Target E%.0f",p.target);snprintf(v[1],96,"Flex E%.0f / gas E%.0f",p.flex,p.gas);if(p.capacity>0)snprintf(v[2],96,"Tank %.1f %s",p.capacity*f,u);else snprintf(v[2],96,"Tank capacity not set");
-      if(s.manual_remaining_set)snprintf(v[3],96,"Manual level %.1f %s",s.manual_remaining*f,u);else snprintf(v[3],96,"Manual level not entered");
-      if(s.manual_ethanol_set)snprintf(v[4],96,"Manual ethanol E%.0f",s.manual_ethanol);else snprintf(v[4],96,"Manual ethanol not entered");
-      if(p.minimum)snprintf(v[5],96,"Mode: minimum fill");else if(p.fill>0)snprintf(v[5],96,"Partial fill: %.1f %s",p.fill*f,u);else snprintf(v[5],96,"Mode: full tank");
-      snprintf(v[6],96,"Units: %s",u);snprintf(v[7],96,"Ethanol: %s",p.ethanol_manual?"manual":view.has_ethanol?"MHD+ active - available":"MHD+ active - waiting/unavailable");snprintf(v[8],96,"Fuel level: %s",p.level_manual?"manual":view.has_level?"OBD estimate - available":"OBD level - waiting/unavailable");
-      if(!p.ethanol_manual&&view.has_ethanol)snprintf(v[7],96,"MHD+ active E%.1f - check for override",view.ethanol);
-      if(!p.level_manual&&view.has_level)snprintf(v[8],96,"OBD estimate %.1f / %.1f %s",view.remaining*f,p.capacity*f,u);
-      snprintf(v[9],96,"Confirm active %s / pump %s / tank %s",s.active_confirmed?"yes":"no",s.pump_confirmed?"yes":"no",s.tank_confirmed?"yes":"no");
-      snprintf(v[10],96,"%s",save_failed_?"Could not save preferences":(view.phase==ME_LOCKED?"Plan locked - reset to edit":"Parked only - check measured pump composition"));
-      snprintf(v[11],96,"Tolerance: +/- %u pp",p.tolerance);
-      if(view.phase==ME_READY||view.phase==ME_IMPOSSIBLE||view.phase==ME_ALREADY_IN_BAND)snprintf(v[12],96,"Achievable E%.1f - E%.1f",view.result.min_pct,view.result.max_pct);else snprintf(v[12],96,"Confirm inputs to see achievable range");
-      for(unsigned i=0;i<3;i++){
-        if(p.profile_mask&(1u<<i))snprintf(v[13+i],96,"Profile %u: gas E%u / flex E%u",i+1,p.profile_gas[i],p.profile_flex[i]);else snprintf(v[13+i],96,"Profile %u: empty",i+1);
-        if(p.saved_mask&(1u<<i))snprintf(v[16+i],96,"Target %u: E%u",i+1,p.saved_target[i]);else snprintf(v[16+i],96,"Target %u: empty",i+1);
-      }
-      if(p.history_count){const me_fill_record &r=p.history[0];snprintf(v[19],96,"Predicted E%.1f (%s)",r.predicted_mp/1000.,r.status==ME_FILL_VERIFIED?"verified":r.status==ME_FILL_UNVERIFIED?"unverified":r.status==ME_FILL_MATCHED?"awaiting verification":"planned");if(r.status==ME_FILL_VERIFIED)snprintf(v[20],96,"Measured E%.1f | Delta %+.1f pp%s",r.measured_mp/1000.,((double)r.measured_mp-r.predicted_mp)/1000.,(r.measured_mp>r.predicted_mp?r.measured_mp-r.predicted_mp:r.predicted_mp-r.measured_mp)>p.tolerance*1000u?" - outside band":"");else snprintf(v[20],96,"Measured: %s",view.has_ethanol?"confirm fresh reading":"unavailable");}else{snprintf(v[19],96,"No saved plan");snprintf(v[20],96,"Lock a plan before refueling");}
-      if(s.verifying&&view.has_ethanol)snprintf(v[20],96,"Measured E%.1f - %s",view.ethanol,s.active_confirmed?"confirmed":"confirm reading");
-      snprintf(v[21],96,"Verification: %s",s.verifying?(p.ethanol_manual?"confirm measured manual value":me_stable(&s,now)?"stable - confirm measured value":"waiting for stable samples"):"start after refueling");
-      if(p.history_count){if(history_>=p.history_count)history_=p.history_count-1;const me_fill_record &r=p.history[history_];snprintf(v[22],96,"Plan %u of %u | Predicted E%.1f",history_+1,p.history_count,r.predicted_mp/1000.);snprintf(v[23],96,"Flex %.1f %s / gas %.1f %s (planned)",r.flex_ml/1000.*f,u,r.gas_ml/1000.*f,u);if(r.status==ME_FILL_VERIFIED)snprintf(v[24],96,"Verified E%.1f | Delta %+.1f pp",r.measured_mp/1000.,((double)r.measured_mp-r.predicted_mp)/1000.);else snprintf(v[24],96,"%s",r.status==ME_FILL_UNVERIFIED?"Unverified":r.status==ME_FILL_MATCHED?"Awaiting verification":"Planned");}else snprintf(v[22],96,"No saved refueling plans");
-      snprintf(v[25],96,"Sensor: %s",p.ethanol_manual?"manual":me_stable(&s,now)?"stable":"waiting for stable samples");
-      unsigned at=0;for(unsigned i=0;view.has_ethanol&&!p.ethanol_manual&&i<s.trend_count&&at<90;i++){int n=snprintf(v[26]+at,96-at,"%s%.0f",i?" / ":"E",s.trend[i]);if(n<0||(unsigned)n>=96-at)break;at+=(unsigned)n;}if(!at)snprintf(v[26],96,"No fresh live trend samples");
-      if(view.has_level&&p.capacity>0)snprintf(v[27],96,"Est. tank %.0f%% | %.1f %s",100*view.remaining/p.capacity,view.remaining*f,u);else snprintf(v[27],96,"Estimated tank level unavailable");
-      double suggested=0;
+    template<unsigned N>
+    void sendSettings(const unsigned (&ids)[N],const char values[][96],unsigned &budget){
+        for(unsigned i=0;i<N&&budget;++i){
+            char *cached=shown_[ids[i]-400u];
+            if(!strcmp(values[i],cached))continue;
+            trace_update(this,"MEthanol",ids[i],bmw::BasicString<char>(values[i]));
+            memcpy(cached,values[i],sizeof values[i]);
+            --budget;
+        }
+    }
+    void settingsText(uint64_t now){
+        const me_state &s=native_.state;
+        const me_prefs &p=s.prefs;
+        const double f=p.units?1.:1./3.785411784;
+        const char *u=p.units?"L":"gal";
+        unsigned budget=3;
+        // Only format the focused page. Sources has the most labels (five).
+        char v[5][96]={{0}};
+        const me_view view=me_get(&s,now);
+        switch(visible_&focused_){
+        case 2: {
+            const unsigned ids[]={410};
+            snprintf(v[0],96,"%s",save_failed_?"Could not save preferences":(view.phase==ME_LOCKED?"Plan locked - reset to edit":"Parked only - check measured pump composition"));
+            sendSettings(ids,v,budget);
+            break;
+        }
+        case 4: {
+            const unsigned ids[]={400, 405, 411, 412};
+            snprintf(v[0],96,"Target E%.0f",p.target);
+            if(p.minimum)snprintf(v[1],96,"Mode: minimum fill");else if(p.fill>0)snprintf(v[1],96,"Partial fill: %.1f %s",p.fill*f,u);else snprintf(v[1],96,"Mode: full tank");
+            snprintf(v[2],96,"Tolerance: +/- %u pp",p.tolerance);
+            if(view.phase==ME_READY||view.phase==ME_IMPOSSIBLE||view.phase==ME_ALREADY_IN_BAND)snprintf(v[3],96,"Achievable E%.1f - E%.1f",view.result.min_pct,view.result.max_pct);else snprintf(v[3],96,"Confirm inputs to see achievable range");
+            sendSettings(ids,v,budget);
+            break;
+        }
+        case 8: {
+            const unsigned ids[]={402, 406, 427, 428};
+            if(p.capacity>0)snprintf(v[0],96,"Tank %.1f %s",p.capacity*f,u);else snprintf(v[0],96,"Tank capacity not set");
+            snprintf(v[1],96,"Units: %s",u);
+            if(view.has_level&&p.capacity>0)snprintf(v[2],96,"Est. tank %.0f%% | %.1f %s",100*view.remaining/p.capacity,view.remaining*f,u);else snprintf(v[2],96,"Estimated tank level unavailable");
+            double suggested=0;
 #if defined(ME_ENABLE_CDS_CAPACITY) && ME_ENABLE_CDS_CAPACITY
-      if(me_capacity_suggest(&s,now,&suggested))snprintf(v[28],96,"Suggested %.1f %s - check vehicle spec",suggested*f,u);else snprintf(v[28],96,"Auto estimate waiting - manual adjustment available");
+            if(me_capacity_suggest(&s,now,&suggested))snprintf(v[3],96,"Suggested %.1f %s - check vehicle spec",suggested*f,u);else snprintf(v[3],96,"Auto estimate waiting - manual adjustment available");
 #else
-      (void)suggested;snprintf(v[28],96,"Auto estimate unavailable - enter capacity manually");
+            (void)suggested;snprintf(v[3],96,"Auto estimate unavailable - enter capacity manually");
 #endif
-      // Map each model to the page that owns it; send only focused page changes.
-      const unsigned masks[]={4u,32u,8u,16u,16u,4u,8u,16u,16u,16u,2u,4u,4u,32u,32u,32u,64u,64u,64u,128u,128u,128u,256u,256u,256u,512u,512u,8u,8u};
-      for(unsigned i=0;i<kSettingsCount&&budget;i++)if((masks[i]&visible_&focused_)&&strcmp(v[i],shown_[i])){trace_update(this,"MEthanol",400u+i,bmw::BasicString<char>(v[i]));snprintf(shown_[i],96,"%s",v[i]);--budget;}
+            sendSettings(ids,v,budget);
+            break;
+        }
+        case 16: {
+            const unsigned ids[]={403, 404, 407, 408, 409};
+            if(s.manual_remaining_set)snprintf(v[0],96,"Manual level %.1f %s",s.manual_remaining*f,u);else snprintf(v[0],96,"Manual level not entered");
+            if(s.manual_ethanol_set)snprintf(v[1],96,"Manual ethanol E%.0f",s.manual_ethanol);else snprintf(v[1],96,"Manual ethanol not entered");
+            if(p.ethanol_manual||!view.has_ethanol)snprintf(v[2],96,"Ethanol: %s",p.ethanol_manual?"manual":"MHD+ active - waiting/unavailable");
+            else snprintf(v[2],96,"MHD+ active E%.1f - check for override",view.ethanol);
+            if(p.level_manual||!view.has_level)snprintf(v[3],96,"Fuel level: %s",p.level_manual?"manual":"OBD level - waiting/unavailable");
+            else snprintf(v[3],96,"OBD estimate %.1f / %.1f %s",view.remaining*f,p.capacity*f,u);
+            snprintf(v[4],96,"Confirm active %s / pump %s / tank %s",s.active_confirmed?"yes":"no",s.pump_confirmed?"yes":"no",s.tank_confirmed?"yes":"no");
+            sendSettings(ids,v,budget);
+            break;
+        }
+        case 32: {
+            const unsigned ids[]={401, 413, 414, 415};
+            snprintf(v[0],96,"Flex E%.0f / gas E%.0f",p.flex,p.gas);
+            for(unsigned i=0;i<3;i++){
+                if(p.profile_mask&(1u<<i))snprintf(v[1+i],96,"Profile %u: gas E%u / flex E%u",i+1,p.profile_gas[i],p.profile_flex[i]);else snprintf(v[1+i],96,"Profile %u: empty",i+1);
+            }
+            sendSettings(ids,v,budget);
+            break;
+        }
+        case 64: {
+            const unsigned ids[]={416, 417, 418};
+            for(unsigned i=0;i<3;i++){
+                if(p.saved_mask&(1u<<i))snprintf(v[i],96,"Target %u: E%u",i+1,p.saved_target[i]);else snprintf(v[i],96,"Target %u: empty",i+1);
+            }
+            sendSettings(ids,v,budget);
+            break;
+        }
+        case 128: {
+            const unsigned ids[]={419, 420, 421};
+            if(p.history_count){const me_fill_record &r=p.history[0];snprintf(v[0],96,"Predicted E%.1f (%s)",r.predicted_mp/1000.,r.status==ME_FILL_VERIFIED?"verified":r.status==ME_FILL_UNVERIFIED?"unverified":r.status==ME_FILL_MATCHED?"awaiting verification":"planned");if(r.status==ME_FILL_VERIFIED)snprintf(v[1],96,"Measured E%.1f | Delta %+.1f pp%s",r.measured_mp/1000.,((double)r.measured_mp-r.predicted_mp)/1000.,(r.measured_mp>r.predicted_mp?r.measured_mp-r.predicted_mp:r.predicted_mp-r.measured_mp)>p.tolerance*1000u?" - outside band":"");else snprintf(v[1],96,"Measured: %s",view.has_ethanol?"confirm fresh reading":"unavailable");}else{snprintf(v[0],96,"No saved plan");snprintf(v[1],96,"Lock a plan before refueling");}
+            if(s.verifying&&view.has_ethanol)snprintf(v[1],96,"Measured E%.1f - %s",view.ethanol,s.active_confirmed?"confirmed":"confirm reading");
+            snprintf(v[2],96,"Verification: %s",s.verifying?(p.ethanol_manual?"confirm measured manual value":me_stable(&s,now)?"stable - confirm measured value":"waiting for stable samples"):"start after refueling");
+            sendSettings(ids,v,budget);
+            break;
+        }
+        case 256: {
+            const unsigned ids[]={422, 423, 424};
+            if(p.history_count){if(history_>=p.history_count)history_=p.history_count-1;const me_fill_record &r=p.history[history_];snprintf(v[0],96,"Plan %u of %u | Predicted E%.1f",history_+1,p.history_count,r.predicted_mp/1000.);snprintf(v[1],96,"Flex %.1f %s / gas %.1f %s (planned)",r.flex_ml/1000.*f,u,r.gas_ml/1000.*f,u);if(r.status==ME_FILL_VERIFIED)snprintf(v[2],96,"Verified E%.1f | Delta %+.1f pp",r.measured_mp/1000.,((double)r.measured_mp-r.predicted_mp)/1000.);else snprintf(v[2],96,"%s",r.status==ME_FILL_UNVERIFIED?"Unverified":r.status==ME_FILL_MATCHED?"Awaiting verification":"Planned");}else snprintf(v[0],96,"No saved refueling plans");
+            sendSettings(ids,v,budget);
+            break;
+        }
+        case 512: {
+            const unsigned ids[]={425, 426};
+            snprintf(v[0],96,"Sensor: %s",p.ethanol_manual?"manual":me_stable(&s,now)?"stable":"waiting for stable samples");
+            unsigned at=0;for(unsigned i=0;view.has_ethanol&&!p.ethanol_manual&&i<s.trend_count&&at<90;i++){int n=snprintf(v[1]+at,96-at,"%s%.0f",i?" / ":"E",s.trend[i]);if(n<0||(unsigned)n>=96-at)break;at+=(unsigned)n;}if(!at)snprintf(v[1],96,"No fresh live trend samples");
+            sendSettings(ids,v,budget);
+            break;
+        }
+        }
       if(visible_&focused_&512u){for(unsigned i=0;i<12&&budget;i++){
         const unsigned value=(!p.ethanol_manual&&view.has_ethanol&&i<s.trend_count)?58011u+(unsigned)(s.trend[i]/5.+.5):58010u;
         if(chart_shown_[i]!=value){trace_update(this,"MEthanol",450u+i,bmw::ImageID(value));chart_shown_[i]=value;--budget;}
       }}
     }
-    void tick(){HmiTraceCall scope("MEthanol","tick",this,generation_,!dash_.available());const uint64_t now=bd_mono_ms();if(!registered_)registerData();apply(now);native_.tick(now);
+    void tick(){HmiTraceCall scope("MEthanol","tick",this,generation_,!dash_.available());const uint64_t now=bd_mono_ms();if(!registered_)registerData();
+      const me_sample ethanol=native_.state.ethanol,level=native_.state.level;
+      native_.receive(now);
+      // A confirm press belongs to the value the user saw before this tick.
+      unsigned kept=0;
+      for(unsigned i=0;i<pending_count_;++i){
+          if((pending_[i]==24&&!native_.state.prefs.ethanol_manual&&
+              (!ethanol.valid||ethanol.value!=native_.state.ethanol.value))||
+             (pending_[i]==26&&!native_.state.prefs.level_manual&&
+              (!level.valid||level.value!=native_.state.level.value))){
+              continue;
+          }
+          pending_[kept++]=pending_[i];
+      }
+      pending_count_=kept;
+      apply(now);native_.tick(now);
       if(save_pending_&&now>=quiet_&&now>=settle_){save_pending_=false;save_failed_=!native_.save();}
       if(main()&&focused_==1u&&!settings()&&dash_.available()){me_ui ui;me_render(&native_.state,now,&ui);for(unsigned i=0;i<ME_UI_COUNT;i++)dash_.text(300u+i,ui.label[i]);dash_.image(320u,56000u+ui.gauge);for(unsigned i=0;i<6;i++){dash_.image(330u+i,i==ui.preset?56101u:56100u);dash_.image(350u+i,i==knob_?56102u:56100u);}}
       if(!pdc_&&!dash_.contextBlocked()&&(visible_&focused_&~1u)&&now>=settle_)settingsText(now);
