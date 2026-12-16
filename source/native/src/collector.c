@@ -251,7 +251,14 @@ static void refresh_gateway_file(const char *argv0, const char *host) {
  * Re-discovery receives selected_gateway.selected itself, so gateway_select
  * copies it before resetting the choice. */
 static const char *fresh_gateway(const char *argv0, const char *saved, char out[16]) {
-    int found=discover_gateway(out);
+    int found;
+#ifndef __QNX__
+    /* An explicit simulator must stay on loopback even when a real
+       gateway is reachable. Do not broadcast before connecting to it. */
+    if (saved && !strcmp(saved,"127.0.0.1")) found=0;
+    else
+#endif
+        found=discover_gateway(out);
     gateway_worker_path=argv0;
     gateway_select(&selected_gateway,saved,found ? out : 0);
     return selected_gateway.selected;
