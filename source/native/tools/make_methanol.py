@@ -90,7 +90,7 @@ def gen_xml():
     for i,(x,y,w,h,*_) in enumerate(LABELS):
         el=ET.SubElement(comp,'label',id=str(cid),model=str(300+i));prop(el,x,y,w,h);cid+=1
     for i in range(6):
-        el=ET.SubElement(comp,'button',id=str(260+i),action=str(1000+i if i<5 else 520),selectAction=str(1100+i),imageModel='340');prop(el,36+i*203,374,193,48)
+        el=ET.SubElement(comp,'button',id=str(260+i),action=str(1000+i if i<5 else 521),selectAction=str(1100+i),imageModel='340');prop(el,36+i*203,374,193,48)
     groups=[
       (520,100,'Fuel planner',[(410,[]),(None,[('Plan',521),('Fuel profiles',524),('Vehicle and units',522),('Sources and confirmation',523),('Saved targets',525),('Verify fill',526),('Refueling history',527),('Live data',528)])]),
       (521,520,'Plan',[(405,[29,30,31,19,20]),(400,[7,8]),(411,[32,33]),(412,[34]),(None,[5,6])]),

@@ -13,6 +13,7 @@ class Resources(unittest.TestCase):
    for attr,pool in [('action',acts),('selectAction',acts),('model',models),('imageModel',models),('target',pages),('parentId',pages),('previewModel',models),('previewState',pages)]:
     if e.get(attr):self.assertIn(int(e.get(attr)),pool)
   page=app.find("hmiStates/hmiState[@id='100']/components");buttons=page.findall('button');self.assertEqual(len(buttons),6)
+  self.assertEqual(buttons[-1].get('id'),'265');self.assertEqual(buttons[-1].get('action'),'521')
   slots=set(map(int,re.search(r'\{([^}]+)\}',(N/'src/dash_models_MEthanol.h').read_text()).group(1).split(',')))
   self.assertEqual(slots,{int(x.get('model')) for x in page if x.tag in ('label','image')})
   for e in page:

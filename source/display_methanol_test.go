@@ -56,7 +56,7 @@ func TestMEthanolFitsControllerTargets(t *testing.T) {
 					}
 					if b.Select != strconv.Itoa(1100+i) { t.Errorf("changed select action: %s",b.Select) }
 					action := strconv.Itoa(1000+i)
-					if i==5 { action="520" }
+					if i==5 { action="521" }
 					if b.Action != action { t.Errorf("changed action: %s", b.Action) }
 				}
 			}
