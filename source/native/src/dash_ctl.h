@@ -81,6 +81,7 @@ public:
         return true;
     }
     bool available() const { return available_; }
+    bool contextBlocked() const { return blocked_; }
     // A model of the app's main page (the ones full-screen draws).
     static bool owns(unsigned model) { return index(model) >= 0; }
     unsigned state() const { return state_; }

@@ -36,26 +36,61 @@ const char kPrefs[]="/var/opt/hmi/data/ID5/MEthanol.prefs";
 const DashConfig kDash={"MEthanol","/var/opt/hmi/data/ID5/Plugins/MEthanol/dash-screen-qnx","/var/opt/hmi/data/ID5/Plugins/MEthanol/MEthanol_screen.pak",ME_SCREEN_CONTROL_PORT,ME_SCREEN_STATUS_PORT,ME_SCREEN_SURFACE};
 const unsigned kPreset[]={30,40,50,60,85};
 const unsigned kPages[]={100,520,521,522,523,524,525,526,527,528,529};
-const unsigned kActions=53;
+// Bit positions follow kPages. Confirm ethanol belongs to both Sources and Verify.
+const unsigned kActionPages[]={
+    1,1,1,1,1, 4,4,4,4, 32,32,32,32, 8,8, 16,16,16,16, 4,4,
+    8,16,16,144,16,16,8,8, 4,4,4,4,4,4, 32,32,32,32,32,32,
+    64,64,64,64,64,64, 128,128,128, 256,256,8
+};
+const unsigned kActions=sizeof kActionPages/sizeof kActionPages[0];
 const unsigned kPageCount=sizeof kPages/sizeof kPages[0];
 const unsigned kSettingsCount=29;
 static double bound(double v,double lo,double hi){return v<lo?lo:v>hi?hi:v;}
 static int first_number(const char *p){for(;*p;p++)if(*p>='0'&&*p<='9')return atoi(p);return -1;}
 }
 class MEthanol:public bmw::PluginApp {
-    MEthanolNative native_;DashCtl dash_;unsigned generation_,visible_,focused_;bool park_,drive_,pdc_,registered_,scheduled_,save_pending_,save_failed_;uint64_t settle_,quiet_;unsigned pending_[16],pending_count_,knob_,history_;char shown_[kSettingsCount][96];unsigned chart_shown_[12];
+    MEthanolNative native_;DashCtl dash_;unsigned generation_,visible_,focused_;bool park_,drive_,pdc_,drive_paused_,registered_,scheduled_,save_pending_,save_failed_;uint64_t settle_,quiet_;unsigned pending_[16],pending_count_,knob_,history_;char shown_[kSettingsCount][96];unsigned chart_shown_[12];
     bool main()const{return (visible_&1u)!=0;}
     bool settings()const{return (visible_&~1u)!=0;}
     bool active()const{return (visible_&focused_)!=0;}
-    bool editable()const{return active()&&park_&&!pdc_;}
+    bool editable()const{return active()&&park_&&!pdc_&&!dash_.contextBlocked();}
     // Forward-gear observation only on the dashboard or Live Data page (state 528).
-    void context(){const bool view=drive_&&((visible_&focused_)&(1u|(1u<<9)));native_.context(visible_!=0,active(),park_,view,pdc_,bd_mono_ms());}
+    void context(){const bool view=drive_&&!drive_paused_&&((visible_&focused_)&(1u|(1u<<9)));native_.context(visible_!=0,active(),park_,view,pdc_||dash_.contextBlocked(),bd_mono_ms());}
     void schedule(){if(scheduled_)return;scheduled_=true;bmw::Parcel d;d.writeUInt32(kPoll);d.writeUInt32(generation_);post(bmw::Message(kDataUpdate,d),100u);}
     void invalidate(){pending_count_=0;context();}
-    template<unsigned I>bool show(const bmw::Parcel&e){bool b;if(!PAGE_BOOL(e,b))return true;unsigned bit=1u<<I;if(b){visible_|=bit;}else{visible_&=~bit;focused_&=~bit;pending_count_=0;}if(I==0){if(b)dash_.pageShown();else dash_.pageHidden();}dash_.settings(settings());settle_=bd_mono_ms()+1500u;context();schedule();return true;}
-    template<unsigned I>bool focus(const bmw::Parcel&e){bool b;if(!PAGE_BOOL(e,b))return true;unsigned bit=1u<<I;if(b)focused_|=bit;else{focused_&=~bit;pending_count_=0;}if(I==0)dash_.focus(b);if(b)settle_=bd_mono_ms()+1500u;context();schedule();return true;}
-    template<unsigned A>bool action(const bmw::Parcel&){if(editable()&&pending_count_<16u){pending_[pending_count_++]=A;quiet_=bd_mono_ms()+400u;schedule();}return true;}
-    template<unsigned I>bool select(const bmw::Parcel&){knob_=I;schedule();return true;}
+    template<unsigned I>bool show(const bmw::Parcel&e){
+        bool b;if(!PAGE_BOOL(e,b))return true;
+        const unsigned bit=1u<<I;
+        if(b){visible_|=bit;if(focused_==bit)drive_paused_=false;}
+        else{
+            visible_&=~bit;
+            if(focused_==bit){focused_=0;pending_count_=0;}
+        }
+        if(I==0){if(b)dash_.pageShown();else{dash_.focus(false);dash_.pageHidden();}}
+        dash_.settings(settings());settle_=bd_mono_ms()+1500u;context();schedule();return true;
+    }
+    template<unsigned I>bool focus(const bmw::Parcel&e){
+        bool b;if(!PAGE_BOOL(e,b))return true;
+        const unsigned bit=1u<<I;
+        // A late focus-out from the previous page must not cancel a new press.
+        if(!b&&focused_!=bit)return true;
+        if(!b||focused_!=bit)pending_count_=0;
+        if(focused_==1u&&I!=0)dash_.focus(false);
+        focused_=b?bit:0;
+        if(I==0)dash_.focus(b&&!pdc_);
+        if(b){drive_paused_=false;dash_.pageSwitched();settle_=bd_mono_ms()+1500u;}
+        context();schedule();return true;
+    }
+    template<unsigned A>bool action(const bmw::Parcel&){
+        if(editable()&&(focused_&kActionPages[A])&&pending_count_<16u){
+            pending_[pending_count_++]=A;quiet_=bd_mono_ms()+400u;schedule();
+        }
+        return true;
+    }
+    template<unsigned I>bool select(const bmw::Parcel&){
+        if(main()&&focused_==1u&&!pdc_&&knob_!=I){knob_=I;schedule();}
+        return true;
+    }
     bool onGear(const bmw::BasicString<unsigned short>&v){char t[160];dash_narrow(v,t,sizeof t);dash_.onGear(t);const bool p=strcmp(t,ME_PARK_CDS_PAYLOAD)==0;
       bool drive=false;
 #ifdef ME_DRIVE_CDS_PAYLOAD
@@ -63,10 +98,16 @@ class MEthanol:public bmw::PluginApp {
       drive=!p&&strcmp(t,ME_DRIVE_CDS_PAYLOAD)==0;
 #endif
       if(p!=park_||drive!=drive_){park_=p;drive_=drive;invalidate();schedule();}return true;}
-    bool onPdc(const bmw::BasicString<unsigned short>&v){char t[160];dash_narrow(v,t,sizeof t);dash_.onPdc(t);const bool p=first_number(t)!=0;if(p!=pdc_){pdc_=p;invalidate();schedule();}return true;}
+    bool onPdc(const bmw::BasicString<unsigned short>&v){char t[160];dash_narrow(v,t,sizeof t);dash_.onPdc(t);const bool p=first_number(t)!=0;if(p!=pdc_){
+        pdc_=p;
+        if(p)dash_.focus(false);
+        else if(main()&&focused_==1u&&!dash_.contextBlocked())dash_.focus(true);
+        invalidate();schedule();
+      }return true;}
     bool onContext(const bmw::BasicString<unsigned short>&v){char t[300];dash_narrow(v,t,sizeof t);dash_.onContext(t);pending_count_=0;
       // On a context transition, stop non-Park observation until a new focus/visibility event.
-      if(!park_&&drive_)native_.context(false,false,false,false,true,bd_mono_ms());
+      if(!park_&&drive_)drive_paused_=true;
+      context();
       schedule();return true;}
 #if defined(ME_ENABLE_CDS_CAPACITY) && ME_ENABLE_CDS_CAPACITY
     bool onFuel(const bmw::BasicString<unsigned short>&v){char t[256];dash_narrow(v,t,sizeof t);me_capacity_observe(&native_.state,bd_mono_ms(),t);schedule();return true;}
@@ -89,7 +130,7 @@ class MEthanol:public bmw::PluginApp {
       }
       else if(a==15||a==16){me_manual(&s,0,bound((s.manual_remaining_set?s.manual_remaining:0)+(a==15?-step:step),0,p.capacity));return;}
       else if(a==17||a==18){me_manual(&s,1,bound((s.manual_ethanol_set?s.manual_ethanol:0)+(a==17?-1:1),0,100));return;}
-      else if(a==19||a==20){if(p.capacity<=0)return;p.minimum=0;p.fill=bound(p.fill+(a==19?-step:step),0.001,p.capacity);}
+      else if(a==19||a==20){if(p.capacity<=0)return;p.minimum=0;p.fill=bound(p.fill+(a==19?-step:step),p.capacity<step?p.capacity:step,p.capacity);}
       else if(a==21)p.units=!p.units;else if(a==22)p.ethanol_manual=!p.ethanol_manual;else if(a==23)p.level_manual=!p.level_manual;
       else if(a==24){me_confirm(&s,1,s.pump_confirmed,s.tank_confirmed,now);return;}
       else if(a==25){me_confirm(&s,s.active_confirmed,1,s.tank_confirmed,now);return;}
@@ -103,7 +144,7 @@ class MEthanol:public bmw::PluginApp {
       else if(a>=41&&a<=46){if(me_saved_target(&s,(a-41)/2,(a-41)%2))save_pending_=true;return;}
       else if(a==47){if(me_begin_verify(&s,now))save_pending_=true;return;}
       else if(a==48){if(me_verify_fill(&s,now))save_pending_=true;return;}
-      else if(a==49){if(me_discard_fill(&s))save_pending_=true;return;}
+      else if(a==49){if(me_discard_fill(&s,now))save_pending_=true;return;}
       else if(a==50){if(history_>0)--history_;return;}
       else if(a==51){if(history_+1<p.history_count)++history_;return;}
       else if(a==52){if(me_capacity_accept(&s,now))save_pending_=true;return;}
@@ -122,8 +163,10 @@ class MEthanol:public bmw::PluginApp {
       if(s.manual_ethanol_set)snprintf(v[4],96,"Manual ethanol E%.0f",s.manual_ethanol);else snprintf(v[4],96,"Manual ethanol not entered");
       if(p.minimum)snprintf(v[5],96,"Mode: minimum fill");else if(p.fill>0)snprintf(v[5],96,"Partial fill: %.1f %s",p.fill*f,u);else snprintf(v[5],96,"Mode: full tank");
       snprintf(v[6],96,"Units: %s",u);snprintf(v[7],96,"Ethanol: %s",p.ethanol_manual?"manual":view.has_ethanol?"MHD+ active - available":"MHD+ active - waiting/unavailable");snprintf(v[8],96,"Fuel level: %s",p.level_manual?"manual":view.has_level?"OBD estimate - available":"OBD level - waiting/unavailable");
+      if(!p.ethanol_manual&&view.has_ethanol)snprintf(v[7],96,"MHD+ active E%.1f - check for override",view.ethanol);
+      if(!p.level_manual&&view.has_level)snprintf(v[8],96,"OBD estimate %.1f / %.1f %s",view.remaining*f,p.capacity*f,u);
       snprintf(v[9],96,"Confirm active %s / pump %s / tank %s",s.active_confirmed?"yes":"no",s.pump_confirmed?"yes":"no",s.tank_confirmed?"yes":"no");
-      snprintf(v[10],96,"%s",save_failed_?"Could not save preferences":(me_get(&s,now).phase==ME_LOCKED?"Plan locked - reset to edit":"Parked only - check measured pump composition"));
+      snprintf(v[10],96,"%s",save_failed_?"Could not save preferences":(view.phase==ME_LOCKED?"Plan locked - reset to edit":"Parked only - check measured pump composition"));
       snprintf(v[11],96,"Tolerance: +/- %u pp",p.tolerance);
       if(view.phase==ME_READY||view.phase==ME_IMPOSSIBLE||view.phase==ME_ALREADY_IN_BAND)snprintf(v[12],96,"Achievable E%.1f - E%.1f",view.result.min_pct,view.result.max_pct);else snprintf(v[12],96,"Confirm inputs to see achievable range");
       for(unsigned i=0;i<3;i++){
@@ -131,6 +174,7 @@ class MEthanol:public bmw::PluginApp {
         if(p.saved_mask&(1u<<i))snprintf(v[16+i],96,"Target %u: E%u",i+1,p.saved_target[i]);else snprintf(v[16+i],96,"Target %u: empty",i+1);
       }
       if(p.history_count){const me_fill_record &r=p.history[0];snprintf(v[19],96,"Predicted E%.1f (%s)",r.predicted_mp/1000.,r.status==ME_FILL_VERIFIED?"verified":r.status==ME_FILL_UNVERIFIED?"unverified":r.status==ME_FILL_MATCHED?"awaiting verification":"planned");if(r.status==ME_FILL_VERIFIED)snprintf(v[20],96,"Measured E%.1f | Delta %+.1f pp%s",r.measured_mp/1000.,((double)r.measured_mp-r.predicted_mp)/1000.,(r.measured_mp>r.predicted_mp?r.measured_mp-r.predicted_mp:r.predicted_mp-r.measured_mp)>p.tolerance*1000u?" - outside band":"");else snprintf(v[20],96,"Measured: %s",view.has_ethanol?"confirm fresh reading":"unavailable");}else{snprintf(v[19],96,"No saved plan");snprintf(v[20],96,"Lock a plan before refueling");}
+      if(s.verifying&&view.has_ethanol)snprintf(v[20],96,"Measured E%.1f - %s",view.ethanol,s.active_confirmed?"confirmed":"confirm reading");
       snprintf(v[21],96,"Verification: %s",s.verifying?(p.ethanol_manual?"confirm measured manual value":me_stable(&s,now)?"stable - confirm measured value":"waiting for stable samples"):"start after refueling");
       if(p.history_count){if(history_>=p.history_count)history_=p.history_count-1;const me_fill_record &r=p.history[history_];snprintf(v[22],96,"Plan %u of %u | Predicted E%.1f",history_+1,p.history_count,r.predicted_mp/1000.);snprintf(v[23],96,"Flex %.1f %s / gas %.1f %s (planned)",r.flex_ml/1000.*f,u,r.gas_ml/1000.*f,u);if(r.status==ME_FILL_VERIFIED)snprintf(v[24],96,"Verified E%.1f | Delta %+.1f pp",r.measured_mp/1000.,((double)r.measured_mp-r.predicted_mp)/1000.);else snprintf(v[24],96,"%s",r.status==ME_FILL_UNVERIFIED?"Unverified":r.status==ME_FILL_MATCHED?"Awaiting verification":"Planned");}else snprintf(v[22],96,"No saved refueling plans");
       snprintf(v[25],96,"Sensor: %s",p.ethanol_manual?"manual":me_stable(&s,now)?"stable":"waiting for stable samples");
@@ -152,12 +196,12 @@ class MEthanol:public bmw::PluginApp {
     }
     void tick(){HmiTraceCall scope("MEthanol","tick",this,generation_,!dash_.available());const uint64_t now=bd_mono_ms();if(!registered_)registerData();apply(now);native_.tick(now);
       if(save_pending_&&now>=quiet_&&now>=settle_){save_pending_=false;save_failed_=!native_.save();}
-      if(main()&&dash_.available()){me_ui ui;me_render(&native_.state,now,&ui);for(unsigned i=0;i<ME_UI_COUNT;i++)dash_.text(300u+i,ui.label[i]);dash_.image(320u,56000u+ui.gauge);for(unsigned i=0;i<6;i++){dash_.image(330u+i,56100u+(i==ui.preset?1u:0u)+(i==knob_?2u:0u));}}
-      if(settings()&&active()&&now>=settle_&&now>=quiet_)settingsText(now);
+      if(main()&&focused_==1u&&!settings()&&dash_.available()){me_ui ui;me_render(&native_.state,now,&ui);for(unsigned i=0;i<ME_UI_COUNT;i++)dash_.text(300u+i,ui.label[i]);dash_.image(320u,56000u+ui.gauge);for(unsigned i=0;i<6;i++){dash_.image(330u+i,i==ui.preset?56101u:56100u);dash_.image(350u+i,i==knob_?56102u:56100u);}}
+      if(!pdc_&&!dash_.contextBlocked()&&(visible_&focused_&~1u)&&now>=settle_)settingsText(now);
       dash_.tick();if(visible_||save_pending_||native_.needs_reap()||dash_.wantsFastTick())schedule();}
     void close(){++generation_;scheduled_=false;visible_=focused_=0;pending_count_=0;native_.shutdown();dash_.shutdown();}
 public:
-    MEthanol(bmw::IDispatcher&d,bmw::BasicString<char>n,unsigned maj,unsigned min,bmw::RHMIInterfaceVersion rhmi,const bmw::Bundle&cfg,const bmw::Bundle&res):bmw::PluginApp(d,n,maj,min,rhmi,cfg,res),native_(kRootWorker,kPrefs,ME_COLLECTOR_PORT),generation_(1),visible_(0),focused_(0),park_(false),drive_(false),pdc_(true),registered_(false),scheduled_(false),save_pending_(false),save_failed_(false),settle_(0),quiet_(0),pending_count_(0),knob_(1),history_(0){memset(shown_,0,sizeof shown_);memset(chart_shown_,0,sizeof chart_shown_);}
+    MEthanol(bmw::IDispatcher&d,bmw::BasicString<char>n,unsigned maj,unsigned min,bmw::RHMIInterfaceVersion rhmi,const bmw::Bundle&cfg,const bmw::Bundle&res):bmw::PluginApp(d,n,maj,min,rhmi,cfg,res),native_(kRootWorker,kPrefs,ME_COLLECTOR_PORT),generation_(1),visible_(0),focused_(0),park_(false),drive_(false),pdc_(true),drive_paused_(false),registered_(false),scheduled_(false),save_pending_(false),save_failed_(false),settle_(0),quiet_(0),pending_count_(0),knob_(1),history_(0){memset(shown_,0,sizeof shown_);memset(chart_shown_,0,sizeof chart_shown_);}
     virtual ~MEthanol(){close();
 #ifdef HMI_RESCUE
       rescue_stop();
@@ -173,7 +217,7 @@ public:
 #ifdef HMI_RESCUE
       rescue_start();
 #endif
-      native_.init();dash_.init(this,kDash);typedef bmw::Delegate<bool,const bmw::Parcel&> A;typedef bool(*H)(void*,const bmw::Parcel&);A a;a.m_obj=this;
+      native_.init();dash_.init(this,kDash);dash_.focus(false);typedef bmw::Delegate<bool,const bmw::Parcel&> A;typedef bool(*H)(void*,const bmw::Parcel&);A a;a.m_obj=this;
       #define SHOW(i) &A::execImpl<MEthanol,&MEthanol::show<i> >
 #define FOCUS(i) &A::execImpl<MEthanol,&MEthanol::focus<i> >
       static const H shows[]={SHOW(0),SHOW(1),SHOW(2),SHOW(3),SHOW(4),SHOW(5),SHOW(6),SHOW(7),SHOW(8),SHOW(9),SHOW(10)};static const H focuses[]={FOCUS(0),FOCUS(1),FOCUS(2),FOCUS(3),FOCUS(4),FOCUS(5),FOCUS(6),FOCUS(7),FOCUS(8),FOCUS(9),FOCUS(10)};

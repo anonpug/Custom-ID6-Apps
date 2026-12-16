@@ -6,6 +6,8 @@ N=Path(__file__).resolve().parents[1]
 class Resources(unittest.TestCase):
  def test_layout(self):
   app=ET.parse(N/'tools/layouts/MEthanol.xml').getroot().find('pluginApp')
+  ids=[c.get('id') for c in app.findall('hmiStates/hmiState/components/*')]
+  self.assertEqual(len(ids),len(set(ids)))
   acts={int(x.get('id')) for x in app.find('actions')};models={int(x.get('id')) for x in app.find('models')};pages={int(x.get('id')) for x in app.find('hmiStates')}
   self.assertEqual(len(acts),len(app.find('actions')));self.assertEqual(len(models),len(app.find('models')));self.assertEqual(pages,{100,196,*range(520,530)})
   self.assertTrue(set(range(1000,1053))<=acts);self.assertTrue(set(range(1100,1106))<=acts)
@@ -37,5 +39,13 @@ class Resources(unittest.TestCase):
   native=(N/'src/methanol.cpp').read_text()
   self.assertEqual(set(map(int,re.findall(r'ACT\((\d+)\)',native))),set(range(53)))
   self.assertEqual({int(x.get('action')) for x in app.iter('button') if 1000<=int(x.get('action'))<1100},set(range(1000,1053)))
+  pages=list(map(int,re.search(r'kPages\[\]=\{([^}]+)',native)[1].split(',')))
+  masks=list(map(int,re.search(r'kActionPages\[\]=\{([^}]+)',native)[1].split(',')))
+  expected=[0]*53
+  for state in app.find('hmiStates'):
+   for button in state.iter('button'):
+    action=int(button.get('action'))-1000
+    if 0<=action<len(expected):expected[action]|=1<<pages.index(int(state.get('id')))
+  self.assertEqual(masks,expected)
   self.assertEqual((N/'plugin/MEthanol.xml').read_bytes(),(N/'tools/layouts/MEthanol.xml').read_bytes())
 if __name__=='__main__':unittest.main()

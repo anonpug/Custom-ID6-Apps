@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: MIT
+// Exercise the real PluginApp handlers with the upstream host dispatcher.
+// No socket, worker, vehicle, SDK library or preference file is opened.
+#include "bmw_list.h"
+#include "methanol_ui.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+uint64_t hmi_test_now=10000;
+HmiTestWrite hmi_test_writes[4096];
+unsigned hmi_test_write_count=0;
+static uint64_t bd_mono_ms(){return hmi_test_now;}
+static me_state *state;
+static unsigned saves, ticks, ring;
+
+#define METHANOL_NATIVE_H
+class MEthanolNative {
+public:
+    me_state state;
+    MEthanolNative(const char*,const char*,unsigned){me_init(&state);::state=&state;}
+    void init(){}
+    void shutdown(){}
+    void context(bool v,bool f,bool p,bool d,bool b,uint64_t now){me_context_mode(&state,v,f,p,d,b,now);}
+    bool save(){++saves;return true;}
+    void tick(uint64_t){++ticks;}
+    bool needs_reap()const{return false;}
+};
+
+#define DASH_CTL_H
+struct DashConfig {const char *name,*program,*pack;unsigned control,status,surface;};
+class DashCtl {
+    bool blocked;
+public:
+    void init(bmw::PluginApp*,const DashConfig&){blocked=false;}
+    bool available()const{return true;}
+    bool contextBlocked()const{return blocked;}
+    void focus(bool in){if(in)blocked=false;}
+    void pageShown(){}
+    void pageHidden(){}
+    void pageSwitched(){}
+    void settings(bool){}
+    void onGear(const char*){}
+    void onPdc(const char*){}
+    void onContext(const char* s){blocked=!strcmp(s,"outside");}
+    void tick(){}
+    void shutdown(){}
+    bool wantsFastTick()const{return false;}
+    void text(unsigned,const char*){}
+    void image(unsigned model,unsigned value){if(value==56102)ring=model;}
+};
+static void dash_narrow(const bmw::BasicString<unsigned short>& v,char *out,size_t size){
+    size_t i=0;for(;i+1<size&&v.raw()[i];++i)out[i]=(char)v.raw()[i];out[i]=0;
+}
+#define DEBUG_TRACE_H
+static void trace_start(const char*){}
+static void trace_stop(){}
+struct HmiTraceCall {HmiTraceCall(const char*,const char*,void*,unsigned,bool){}};
+template<class T>static void trace_update(bmw::PluginApp *app,const char*,unsigned id,const T& v){
+    app->updateModel(id,v);
+}
+// Synthetic identifiers for this no-I/O test only.
+#define ME_PARK_CDS_PAYLOAD "host-park"
+#define ME_DRIVE_CDS_PAYLOAD "host-drive"
+#define ME_COLLECTOR_PORT 61001
+#define ME_SCREEN_CONTROL_PORT 61002
+#define ME_SCREEN_STATUS_PORT 61003
+#define ME_SCREEN_SURFACE 0
+#include "../src/methanol.cpp"
+
+int main(){
+    bmw::IDispatcher dispatcher;bmw::Bundle b;
+    bmw::PluginApp& app=*pluginAppInfo.create(dispatcher,"host",b,b);
+    assert(app.onInit());
+    app.event(100,11,true);app.event(100,1,true);app.advance(10100);
+    app.event(0,1000,false);app.advance(10200);assert(state->prefs.target==40);
+    assert(app.cds("driving.gear","host-park")&&app.cds("sensors.PDCStatus","0"));
+    app.event(0,1104,false);app.advance(10300);assert(ring==354);
+    app.event(0,1000,false); // canceled when Plan takes focus before dispatch
+    app.event(521,11,true);app.event(521,1,true);
+    app.event(0,1008,false);app.event(100,1,false);app.event(100,11,false);
+    app.event(0,1004,false); // wrong page
+    app.advance(10400);assert(state->prefs.target==41&&!saves&&!hmi_test_write_count);
+    app.advance(12000);assert(saves==1&&hmi_test_write_count==4);
+    for(unsigned i=0;i<6;i++)app.event(0,1008,false);
+    app.advance(12100);assert(state->prefs.target==45);
+    app.cds("sensors.PDCStatus","1");app.advance(12200);
+    assert(state->blocked&&state->prefs.target==45);
+    app.cds("sensors.PDCStatus","0");app.event(0,1008,false);
+    app.cds("hmi.graphicalContext","outside");app.event(0,1008,false);
+    app.advance(12300);assert(state->blocked&&state->prefs.target==45);
+    app.event(521,1,false);app.event(521,11,false);
+    app.event(100,11,true);app.event(100,1,true);
+    app.cds("driving.gear","host-drive");assert(state->drive_view);
+    app.event(0,1000,false);app.advance(12400);assert(state->prefs.target==45);
+    app.cds("hmi.graphicalContext","changed");assert(!state->drive_view);
+    app.cds("sensors.PDCStatus","1");app.cds("sensors.PDCStatus","0");
+    assert(!state->drive_view);
+    app.event(100,1,true);assert(state->drive_view);
+    unsigned before=ticks;app.onFinalize();app.advance(15000);assert(ticks==before);
+    pluginAppInfo.destroy(&app);
+    puts("MEthanol dispatcher, rotary focus, write budget and preemption passed");
+}

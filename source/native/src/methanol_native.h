@@ -58,7 +58,16 @@ public:
         if(!state.prefs.ethanol_manual)selected|=1u<<BD_ETHANOL;
         if(!state.prefs.level_manual)selected|=1u<<BD_FUEL_LEVEL;
         bool running=child_>0;reap_worker(child_);
-        if(running&&child_<=0){retry_=backoff_.ended(now,2000,wanted&&!stopping_);stopping_=false;me_invalidate_live(&state);}
+        if(running&&child_<=0){
+            const bool failed=wanted&&!stopping_;
+            retry_=backoff_.ended(now,2000,failed);
+            if(failed){
+                if(!state.prefs.ethanol_manual)state.active_confirmed=0;
+                if(!state.prefs.level_manual)state.tank_confirmed=0;
+            }
+            stopping_=false;
+            me_invalidate_live(&state);
+        }
         if(!wanted){stop();return;}
         if(child_>0&&mask_!=selected){stop();return;}
         if(child_<=0&&fd_>=0&&now>=retry_&&now>=state.opened&&now-state.opened>=1500){

@@ -166,21 +166,21 @@ def variants(app, kind):
     return sorted((PLUGIN / "mstrobe_cars").glob(f"*/{file_name(app, kind)}"))
 
 
-def build_map():
+def build_map(pictures=PICS, loader=load):
     lines = ["MTOOLS-ACCENT-APPS 1"]
     files = []
-    for app, kind, *_ in PICS:
+    for app, kind, *_ in pictures:
         if (app, kind) not in files:
             files.append((app, kind))
     cache = {}
     for app, kind in files:
-        data = load(app, kind)
+        data = loader(app, kind)
         lines.append(f"file {app} {file_name(app, kind)} {hashlib.sha256(data).hexdigest()}")
         for other in variants(app, kind):   # the same file in another version: its pictures are listed once for all
             lines.append(f"file {app} {file_name(app, kind)} {hashlib.sha256(other.read_bytes()).hexdigest()}")
         cache[(app, kind)] = pak_images(data) if kind == "pak" else zipfile.ZipFile(io.BytesIO(data))
     total = 0
-    for app, kind, pic, rule, twin in PICS:
+    for app, kind, pic, rule, twin in pictures:
         src = cache[(app, kind)]
         get = (lambda i: src[i]) if kind == "pak" else (lambda i: zip_image(src, i))
         if rule == "r":

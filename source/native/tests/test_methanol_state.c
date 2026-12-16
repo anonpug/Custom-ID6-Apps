@@ -15,8 +15,10 @@ int main(void){me_state s;me_prefs p,q;me_view v;me_ui ui;unsigned char d[ME_PRE
  feed(&s,100002);assert(me_confirm(&s,1,1,1,100002));assert(me_get(&s,102501).phase==ME_READY);assert(me_get(&s,102502).phase==ME_WAITING);
  me_samples(&s,100003,100004,sample(20,100004),sample(30,100004));assert(s.last_frame==100002);
  me_samples(&s,100003,100001,sample(20,100001),sample(30,100001));assert(s.last_frame==100002);
+ me_samples(&s,100003,100003,sample(55,100001),sample(50,100003));
+ assert(s.last_frame==100002&&s.ethanol.value==30);
  me_samples(&s,100004,100004,sample(NAN,100004),sample(101,100004));assert(me_get(&s,100004).phase==ME_WAITING);
- feed(&s,100005);me_context(&s,1,0,1,0,100006);assert(me_get(&s,100006).phase==ME_NOT_PARKED);me_context(&s,1,1,1,0,100007);assert(me_get(&s,100007).phase==ME_WAITING);
+ feed(&s,100005);assert(!s.active_confirmed&&!s.tank_confirmed&&!me_lock(&s,100005));me_context(&s,1,0,1,0,100006);assert(me_get(&s,100006).phase==ME_NOT_PARKED);me_context(&s,1,1,1,0,100007);assert(me_get(&s,100007).phase==ME_WAITING);
  p=s.prefs;p.ethanol_manual=p.level_manual=1;assert(me_update_prefs(&s,&p));assert(me_manual(&s,1,30));assert(me_manual(&s,0,20));assert(!me_manual(&s,0,1000));assert(me_get(&s,100008).phase==ME_CONFIRM_ETHANOL);assert(me_confirm(&s,1,1,1,100008));assert(me_get(&s,100008).phase==ME_READY);
  p=s.prefs;p.fill=50;assert(me_update_prefs(&s,&p));assert(me_get(&s,100008).phase==ME_FULL);p.fill=20;p.target=100;assert(me_update_prefs(&s,&p));assert(me_get(&s,100008).phase==ME_IMPOSSIBLE);
  p.target=40;assert(me_update_prefs(&s,&p));assert(me_lock(&s,100008));me_context(&s,1,1,0,0,100009);assert(!s.locked);assert(!me_manual(&s,1,50));assert(!me_confirm(&s,1,1,1,100009));
@@ -30,6 +32,8 @@ int main(void){me_state s;me_prefs p,q;me_view v;me_ui ui;unsigned char d[ME_PRE
  assert(!me_confirm(&s,1,1,1,204));feed(&s,205);
  assert(!me_confirm(&s,1,1,1,2705));assert(me_get(&s,2705).phase==ME_WAITING);
  feed(&s,2706);assert(me_confirm(&s,1,1,1,2706));assert(me_get(&s,2706).phase==ME_READY);
+ me_context(&s,1,1,1,1,2707);me_context(&s,1,1,1,0,2708);feed(&s,2709);
+ assert(me_get(&s,2709).phase==ME_CONFIRM_ETHANOL&&!s.tank_confirmed&&s.pump_confirmed);
  /* No vehicle-specific tank assumption on first run. */
  me_init(&s);me_context(&s,1,1,1,0,100);feed(&s,200);
  assert(s.prefs.capacity==0);v=me_get(&s,200);assert(v.phase==ME_SET_CAPACITY&&v.has_ethanol&&!v.has_level);

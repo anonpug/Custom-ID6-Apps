@@ -50,7 +50,7 @@ int me_profile(me_state *s,unsigned slot,unsigned save);
 int me_saved_target(me_state *s,unsigned slot,unsigned save);
 int me_begin_verify(me_state *s,uint64_t now);
 int me_verify_fill(me_state *s,uint64_t now);
-int me_discard_fill(me_state *s);
+int me_discard_fill(me_state *s,uint64_t now);
 int me_stable(const me_state *s,uint64_t now);
 int me_encode_prefs(const me_prefs *p, unsigned char out[ME_PREF_BYTES]);
 int me_decode_prefs(const unsigned char *data, unsigned size, me_prefs *p);

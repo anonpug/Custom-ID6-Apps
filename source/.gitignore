@@ -4,6 +4,7 @@
 /payload/*/
 /native/out/
 /native/build/
+/native/build-me/
 /native/build_host_mtools_accent/
 /native/frameworks/
 /native/runtime/

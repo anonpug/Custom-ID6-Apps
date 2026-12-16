@@ -26,12 +26,14 @@ int main(void){
  assert(me_encode_prefs(&s.prefs,bytes));assert(me_decode_prefs(bytes,sizeof bytes,&q));assert(q.history_count==1&&q.history[0].measured_mp==40100&&q.profile_mask==1&&q.saved_mask==1);
  legacy(old);assert(me_decode_prefs(old,sizeof old,&q));assert(near(q.capacity,60)&&near(q.target,40)&&near(q.gas,10)&&near(q.flex,75)&&q.history_count==0);
  for(i=0;i<ME_HISTORY_COUNT+3;i++){assert(me_reset(&s,11000+i*100));feed(&s,11001+i*100,30);assert(me_confirm(&s,1,1,1,11001+i*100));assert(me_lock(&s,11001+i*100));}
- assert(s.prefs.history_count==ME_HISTORY_COUNT);for(i=1;i<ME_HISTORY_COUNT;i++)assert(s.prefs.history[i].status==ME_FILL_UNVERIFIED);assert(me_discard_fill(&s));assert(!s.locked);
+ assert(s.prefs.history_count==ME_HISTORY_COUNT);for(i=1;i<ME_HISTORY_COUNT;i++)assert(s.prefs.history[i].status==ME_FILL_UNVERIFIED);assert(me_discard_fill(&s,13000));assert(!s.locked);
+ assert(!s.active_confirmed&&!s.pump_confirmed&&!s.tank_confirmed&&!s.last_frame);
+ feed(&s,13001,30);assert(!me_lock(&s,13001));
  init(&s);assert(me_lock(&s,200));assert(me_begin_verify(&s,300));feed(&s,500,38);feed(&s,5500,40);feed(&s,10500,41);assert(!me_stable(&s,10500));feed(&s,15500,41);feed(&s,20500,41);assert(me_stable(&s,20500));assert(!me_stable(&s,23000));me_context(&s,1,1,0,0,23001);assert(!s.verifying&&!s.trend_count);
  /* Verified forward-gear observation must not permit editing or retain previous session inputs. */
  init(&s);assert(me_lock(&s,200));me_context_mode(&s,1,1,0,1,0,300);assert(!s.locked&&!s.active_confirmed&&!s.last_frame);feed(&s,299,40);assert(!s.last_frame);feed(&s,301,40);v=me_get(&s,301);assert(v.phase==ME_NOT_PARKED&&v.has_ethanol&&v.has_level&&near(v.ethanol,40)&&near(v.remaining,18));
  me_render(&s,301,&ui);assert(!strcmp(ui.label[ME_UI_ETHANOL],"E40")&&!strcmp(ui.label[ME_UI_FLEX],"--")&&strstr(ui.label[ME_UI_STATUS],"Drive"));
- p=s.prefs;p.target=50;assert(!me_update_prefs(&s,&p)&&!me_manual(&s,1,45)&&!me_confirm(&s,1,1,1,301)&&!me_lock(&s,301)&&!me_reset(&s,301)&&!me_profile(&s,0,1)&&!me_saved_target(&s,0,1)&&!me_begin_verify(&s,301)&&!me_discard_fill(&s));assert(!me_get(&s,2801).has_ethanol);
+ p=s.prefs;p.target=50;assert(!me_update_prefs(&s,&p)&&!me_manual(&s,1,45)&&!me_confirm(&s,1,1,1,301)&&!me_lock(&s,301)&&!me_reset(&s,301)&&!me_profile(&s,0,1)&&!me_saved_target(&s,0,1)&&!me_begin_verify(&s,301)&&!me_discard_fill(&s,301));assert(!me_get(&s,2801).has_ethanol);
  me_context_mode(&s,1,1,0,1,1,2802);feed(&s,2803,45);assert(!me_get(&s,2803).has_ethanol&&!s.last_frame);me_context_mode(&s,1,1,0,0,0,2804);feed(&s,2805,45);assert(!me_get(&s,2805).has_ethanol);
  me_context(&s,1,1,1,0,2806);feed(&s,2807,45);assert(me_get(&s,2807).phase==ME_CONFIRM_ETHANOL);
  /* Sensor capacity is a proposal, never a silent guess or override. */
