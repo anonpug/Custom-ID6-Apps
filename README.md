@@ -19,7 +19,7 @@ appear in iDrive under **My Vehicle** and run full-screen on the iDrive display.
 | App | What it does |
 | --- | --- |
 | **MBoost** | Nine live engine gauges (boost, temperatures, ethanol and more), bar or dial style, metric or imperial units and alerts. |
-| **MEthanol** | Fuel blend planner: live MHD+ active ethanol and estimated fuel remaining where supported, target E%, gasoline and flex-fuel quantities, full or partial refueling and manual inputs. Reads only. **Development candidate; not installable yet.** See [MEthanol](#methanol). |
+| **MEthanol** | Ethanol blend calculator: current E%, estimated fuel remaining, selectable target blends and precise gasoline/flex-fuel quantities for full or partial fills. Live readings where supported, with manual inputs. See [MEthanol](#methanol). |
 | **MShift** | Rev bar with a shift light, speed, the current gear and a selectable shift point. |
 | **MHDLive** | MHD map, exhaust and cooling controls on one page, with what the engine reports back. Classic or V2 look. |
 | **MCodes** | Engine fault codes (read and clear), battery voltage and exhaust-flap control. |
@@ -462,14 +462,17 @@ problems.
 
 ## MEthanol
 
-**Development candidate — not included in the installer yet.** MEthanol is a read-only ethanol fuel blend planner for NBT Evo ID6, designed to use the same compatibility checks, native controls and full-screen renderer as the other M apps. The previews above use example readings, not data from a car.
+Plan your next ethanol blend directly in iDrive. MEthanol calculates how much gasoline and flex fuel to add based on the fuel already in your tank, your desired ethanol percentage and the measured ethanol content of each fuel.
 
-- Set your own vehicle's tank capacity; the app does not assume a particular BMW model.
-- Choose a target blend (E30, E40, E50, E60, E85 or custom), full or partial fill, US gallons or liters, and measured pump fuel composition.
-- Live readings depend on supported MHD+ and OBD data. Active ethanol can be an override; confirm measured ethanol before calculating, or enter it manually. The fuel-level reading is an estimate; a manual value is also available.
-- Plan only when parked, confirm inputs, and lock the pre-refueling estimate so it does not change while filling. Never top off after the pump shuts off or use a blend unsupported by the tune and fuel system.
+- **Live fuel data:** MHD+ active ethanol and OBD fuel level on compatible vehicles, with independent manual inputs when readings are unavailable.
+- **Target blends:** E30, E40, E50, E60 and E85 presets, or a custom ethanol percentage.
+- **Flexible refueling:** Calculate a full or partial fill, with adjustable tank capacity, pump fuel composition and US gallons or liters.
+- **Refueling plan:** Lock the calculated quantities before filling so the estimate stays fixed throughout the stop.
+- **Native iDrive interface:** Full-screen layout, rotary controller navigation, OPTION settings and saved preferences, using the same display scaling system as the other M apps.
 
-See [MEthanol development and compatibility notes](docs/MEthanol/README.md). Native QNX compilation, vehicle validation and installer/uninstaller integration must pass before a release.
+Set the correct tank capacity for your vehicle and confirm the measured ethanol content of both fuels. MHD+ active ethanol may reflect an override rather than the actual blend, and OBD fuel level is an estimate. Use MEthanol while parked, select only blends supported by your tune and fuel system, and never top off after the pump shuts off. MEthanol is read-only and does not change engine settings.
+
+**Availability:** Native build and vehicle validation pending; not yet included in the installer. The screenshots are PC-rendered previews. See [build and compatibility notes](docs/MEthanol/README.md) for development details.
 
 ## Supported head units
 
