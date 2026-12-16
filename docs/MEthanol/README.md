@@ -13,17 +13,16 @@
 ## Host checks
 From `source/native`:
 ```
-make -f Makefile.methanol test
-python3 tests/test_methanol_resources.py
+make -f Makefile.methanol clean check
 ```
-Resource test requires Pillow. Host tests cover representative calculations, malformed input, timestamps, preference corruption, lock/reset, and 100,000 deterministic reachable blends. They do not test QNX ABI, actual sensor/gear values, renderer, install/uninstall, or camera handover.
+Resource test requires Pillow. Host tests cover representative calculations, malformed input, timestamps, preference corruption, lock/reset, and 100,000 deterministic reachable blends. Regression checks reject pre-confirmations without fresh data and packets from prior Park sessions. The host suite also passed with address and undefined-behavior sanitizers. They do not test QNX ABI, actual sensor/gear values, renderer, install/uninstall, or camera handover.
 
 ## Remaining before vehicle testing / PR readiness
 1. Review exact upstream base and reserve unique collector/control/status UDP ports and screen surface; check all port collision tests. `methanol.cpp` deliberately fails compilation until `ME_COLLECTOR_PORT`, `ME_SCREEN_CONTROL_PORT`, `ME_SCREEN_STATUS_PORT`, `ME_SCREEN_SURFACE`, and verified `ME_PARK_CDS_PAYLOAD` are defined. No guessed gear codes. Verify current Park and PDC signals and focus lifecycle on target; interaction must remain parked-only.
 2. Verify MHD+ active ethanol is the measured fuel blend (not an override); verify PID 0x2F fuel level accuracy against actual refueling. Nominal capacity is an estimate and never a direction to top off after nozzle shutoff. Test actual fuel composition and only use blends supported by the tune and hardware.
 3. Generate pack in upstream checkout: `python3 source/native/tools/make_methanol.py --pack` (requires upstream assets/tools and local fonts). Validate the pack with upstream tooling; validate scaling and rotary behavior on 1280×480 and additional resolutions. Do not ship fonts.
-4. Add native QNX build/staging target, firmware checks, installer registration and uninstall/recovery; reuse licensed QNX 6.5 ARM toolchain and matching BMW libraries. Do not bypass firmware or recovery checks. Validate shared lease and worker coexistence with other apps.
+4. The separate `source/native/build-methanol.sh` development build entry point uses the upstream QNX 6.5 ARM toolchain and matching BMW libraries; it has passed shell syntax and missing-configuration checks only, not target compilation. Provide an absolute `ME_CONFIG_HEADER` containing the maintainer-reserved `ME_COLLECTOR_PORT`, `ME_SCREEN_CONTROL_PORT`, `ME_SCREEN_STATUS_PORT`, `ME_SCREEN_SURFACE`, and the exact verified `ME_PARK_CDS_PAYLOAD` C string. Run `ME_CONFIG_HEADER=/absolute/path/to/reviewed-config.h sh build-methanol.sh` from `source/native` only after review. No values are guessed or provided as defaults. Outputs are isolated in `out/methanol-dev`. Add firmware checks, installer registration and uninstall/recovery only after target validation. Do not bypass firmware or recovery checks. Validate shared lease and worker coexistence with other apps.
 5. Run native compilation, upstream host/regression suite, then a parked vehicle test with a recovery plan. Verify camera/PDC preemption, focus changes, stale/missing samples, sleep/resume, persistent settings, reboot, and prolonged stability. Review before submission to CalgonDD.
 
-## Import without changing main
-Use a clean checkout of feature/m-ethanol and apply the contribution patch with git apply --check followed by git apply --index. Inspect the staged diff before committing. Push only feature/m-ethanol; no force push.
+## Contribution workflow
+Keep all commits on `feature/m-ethanol`. Review the diff against main, run the host and upstream regression suites, and do not register the candidate in the installer until the target release gates have passed. No force pushes. No changes to upstream or main.

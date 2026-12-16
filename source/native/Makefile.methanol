@@ -1,17 +1,20 @@
 CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -pedantic
 SRC = src/methanol_mix.c src/methanol_state.c src/methanol_ui.c
-.PHONY: test clean
+HDR = src/methanol_mix.h src/methanol_state.h src/methanol_ui.h
+.PHONY: test check clean
+check: test
+	python3 tests/test_methanol_resources.py
 TESTS = build-me/test_mix build-me/test_state build-me/test_properties
 test: $(TESTS)
 	@set -e; for t in $(TESTS); do ./$$t; done
-build-me/test_mix: tests/test_methanol_mix.c $(SRC)
+build-me/test_mix: tests/test_methanol_mix.c $(SRC) $(HDR)
 	@mkdir -p build-me
 	$(CC) $(CFLAGS) -Isrc $(SRC) $< -lm -o $@
-build-me/test_state: tests/test_methanol_state.c $(SRC)
+build-me/test_state: tests/test_methanol_state.c $(SRC) $(HDR)
 	@mkdir -p build-me
 	$(CC) $(CFLAGS) -Isrc $(SRC) $< -lm -o $@
-build-me/test_properties: tests/test_methanol_properties.c $(SRC)
+build-me/test_properties: tests/test_methanol_properties.c $(SRC) $(HDR)
 	@mkdir -p build-me
 	$(CC) $(CFLAGS) -Isrc $(SRC) $< -lm -o $@
 clean:

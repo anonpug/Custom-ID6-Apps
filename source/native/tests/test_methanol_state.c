@@ -7,20 +7,27 @@ static me_sample sample(double v,uint64_t t){me_sample s={v,t,1};return s;}
 static void start(me_state *s){me_init(s);me_context(s,1,1,1,0,100);}
 static void feed(me_state *s,uint64_t t){me_samples(s,t,t,sample(30,t),sample(30,t));}
 int main(void){me_state s;me_prefs p,q;me_view v;me_ui ui;unsigned char d[ME_PREF_BYTES];unsigned k;start(&s);
- assert(me_get(&s,100).phase==ME_WAITING);feed(&s,200);assert(me_get(&s,200).phase==ME_CONFIRM_ETHANOL);
- assert(me_confirm(&s,1,0,0));assert(me_get(&s,200).phase==ME_CONFIRM_PUMP);assert(me_confirm(&s,1,1,0));assert(me_get(&s,200).phase==ME_CONFIRM_TANK);
- assert(me_confirm(&s,1,1,1));v=me_get(&s,200);assert(v.phase==ME_READY);assert(fabs(v.result.gas+v.result.flex+v.remaining-s.prefs.capacity)<1e-9);
+ assert(me_get(&s,100).phase==ME_WAITING);assert(!me_confirm(&s,1,1,1,100));feed(&s,200);assert(me_get(&s,200).phase==ME_CONFIRM_ETHANOL);
+ assert(me_confirm(&s,1,0,0,200));assert(me_get(&s,200).phase==ME_CONFIRM_PUMP);assert(me_confirm(&s,1,1,0,200));assert(me_get(&s,200).phase==ME_CONFIRM_TANK);
+ assert(me_confirm(&s,1,1,1,200));v=me_get(&s,200);assert(v.phase==ME_READY);assert(fabs(v.result.gas+v.result.flex+v.remaining-s.prefs.capacity)<1e-9);
  assert(me_lock(&s,200));feed(&s,300);assert(me_get(&s,100000).phase==ME_LOCKED);assert(me_get(&s,100000).result.gas==v.result.gas);
  p=s.prefs;p.target=50;assert(!me_update_prefs(&s,&p));assert(me_reset(&s,100001));assert(me_get(&s,100001).phase==ME_WAITING);
- feed(&s,100002);assert(me_confirm(&s,1,1,1));assert(me_get(&s,102501).phase==ME_READY);assert(me_get(&s,102502).phase==ME_WAITING);
+ feed(&s,100002);assert(me_confirm(&s,1,1,1,100002));assert(me_get(&s,102501).phase==ME_READY);assert(me_get(&s,102502).phase==ME_WAITING);
  me_samples(&s,100003,100004,sample(20,100004),sample(30,100004));assert(s.last_frame==100002);
  me_samples(&s,100003,100001,sample(20,100001),sample(30,100001));assert(s.last_frame==100002);
  me_samples(&s,100004,100004,sample(NAN,100004),sample(101,100004));assert(me_get(&s,100004).phase==ME_WAITING);
  feed(&s,100005);me_context(&s,1,0,1,0,100006);assert(me_get(&s,100006).phase==ME_NOT_PARKED);me_context(&s,1,1,1,0,100007);assert(me_get(&s,100007).phase==ME_WAITING);
- p=s.prefs;p.ethanol_manual=p.level_manual=1;assert(me_update_prefs(&s,&p));assert(me_manual(&s,1,30));assert(me_manual(&s,0,20));assert(!me_manual(&s,0,1000));assert(me_get(&s,100008).phase==ME_CONFIRM_ETHANOL);assert(me_confirm(&s,1,1,1));assert(me_get(&s,100008).phase==ME_READY);
+ p=s.prefs;p.ethanol_manual=p.level_manual=1;assert(me_update_prefs(&s,&p));assert(me_manual(&s,1,30));assert(me_manual(&s,0,20));assert(!me_manual(&s,0,1000));assert(me_get(&s,100008).phase==ME_CONFIRM_ETHANOL);assert(me_confirm(&s,1,1,1,100008));assert(me_get(&s,100008).phase==ME_READY);
  p=s.prefs;p.fill=50;assert(me_update_prefs(&s,&p));assert(me_get(&s,100008).phase==ME_FULL);p.fill=20;p.target=100;assert(me_update_prefs(&s,&p));assert(me_get(&s,100008).phase==ME_IMPOSSIBLE);
- p.target=40;assert(me_update_prefs(&s,&p));assert(me_lock(&s,100008));me_context(&s,1,1,0,0,100009);assert(!s.locked);assert(!me_manual(&s,1,50));assert(!me_confirm(&s,1,1,1));
+ p.target=40;assert(me_update_prefs(&s,&p));assert(me_lock(&s,100008));me_context(&s,1,1,0,0,100009);assert(!s.locked);assert(!me_manual(&s,1,50));assert(!me_confirm(&s,1,1,1,100009));
  me_render(&s,100009,&ui);assert(!strcmp(ui.label[ME_UI_FLEX],"--"));assert(!strcmp(ui.label[ME_UI_GAS],"--"));
  assert(me_encode_prefs(&p,d));assert(me_decode_prefs(d,sizeof d,&q));assert(q.capacity==p.capacity&&q.target==p.target&&q.fill==p.fill);
  for(k=0;k<ME_PREF_BYTES;k++){d[k]^=1;assert(!me_decode_prefs(d,sizeof d,&q));d[k]^=1;}assert(!me_decode_prefs(d,sizeof d-1,&q));p.capacity=NAN;assert(!me_encode_prefs(&p,d));
+ /* A Park transition cannot reuse a packet from the previous fueling session. */
+ start(&s);feed(&s,200);me_context(&s,1,1,0,0,201);feed(&s,202);
+ assert(!s.last_frame);me_context(&s,1,1,1,0,203);
+ me_samples(&s,204,202,sample(30,202),sample(30,202));assert(!s.last_frame);
+ assert(!me_confirm(&s,1,1,1,204));feed(&s,205);
+ assert(!me_confirm(&s,1,1,1,2705));assert(me_get(&s,2705).phase==ME_WAITING);
+ feed(&s,2706);assert(me_confirm(&s,1,1,1,2706));assert(me_get(&s,2706).phase==ME_READY);
  puts("state, lifecycle, view and preferences tests passed");return 0;}

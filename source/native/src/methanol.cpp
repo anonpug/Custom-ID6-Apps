@@ -11,14 +11,25 @@
 #include "dash_models_MEthanol.h"
 #include "dash_ctl.h"
 #include <stdlib.h>
+#ifdef ME_TARGET_CONFIG
+#include ME_TARGET_CONFIG
+#endif
 #ifndef ME_PARK_CDS_PAYLOAD
 #error Define ME_PARK_CDS_PAYLOAD from verified target CDS data; never guess gear codes
 #endif
 #ifndef ME_COLLECTOR_PORT
 #error Reserve a nonconflicting ME_COLLECTOR_PORT with upstream first
 #endif
-#ifndef ME_SCREEN_CONTROL_PORT
+#if !defined(ME_SCREEN_CONTROL_PORT) || !defined(ME_SCREEN_STATUS_PORT) || !defined(ME_SCREEN_SURFACE)
 #error Reserve ME_SCREEN_CONTROL_PORT, ME_SCREEN_STATUS_PORT and ME_SCREEN_SURFACE with upstream first
+#endif
+#if defined(ME_COLLECTOR_PORT) && defined(ME_SCREEN_CONTROL_PORT) && defined(ME_SCREEN_STATUS_PORT)
+#if ME_COLLECTOR_PORT < 1024 || ME_COLLECTOR_PORT > 65535 || ME_SCREEN_CONTROL_PORT < 1024 || ME_SCREEN_CONTROL_PORT > 65535 || ME_SCREEN_STATUS_PORT < 1024 || ME_SCREEN_STATUS_PORT > 65535
+#error MEthanol UDP ports must be in the nonprivileged range
+#endif
+#if ME_COLLECTOR_PORT == ME_SCREEN_CONTROL_PORT || ME_COLLECTOR_PORT == ME_SCREEN_STATUS_PORT || ME_SCREEN_CONTROL_PORT == ME_SCREEN_STATUS_PORT
+#error MEthanol UDP ports must be distinct
+#endif
 #endif
 namespace {
 const unsigned kPoll=0x4d455448u,kDataUpdate=0x40000003u;
@@ -58,9 +69,9 @@ class MEthanol:public bmw::PluginApp {
       else if(a==17||a==18){me_manual(&s,1,bound((s.manual_ethanol_set?s.manual_ethanol:0)+(a==17?-1:1),0,100));return;}
       else if(a==19||a==20)p.fill=bound(p.fill+(a==19?-step:step),0,p.capacity);
       else if(a==21)p.units=!p.units;else if(a==22)p.ethanol_manual=!p.ethanol_manual;else if(a==23)p.level_manual=!p.level_manual;
-      else if(a==24){me_confirm(&s,1,s.pump_confirmed,s.tank_confirmed);return;}
-      else if(a==25){me_confirm(&s,s.active_confirmed,1,s.tank_confirmed);return;}
-      else if(a==26){me_confirm(&s,s.active_confirmed,s.pump_confirmed,1);return;}
+      else if(a==24){me_confirm(&s,1,s.pump_confirmed,s.tank_confirmed,now);return;}
+      else if(a==25){me_confirm(&s,s.active_confirmed,1,s.tank_confirmed,now);return;}
+      else if(a==26){me_confirm(&s,s.active_confirmed,s.pump_confirmed,1,now);return;}
       if(me_update_prefs(&s,&p))save_pending_=true;
     }
     void settingsText(uint64_t now){const me_state &s=native_.state;const me_prefs &p=s.prefs;const double f=p.units?1.:1./3.785411784;const char *u=p.units?"L":"gal";char v[11][96];unsigned budget=3;

@@ -18,7 +18,7 @@ void me_init(me_state *s);
 void me_context(me_state *s, unsigned visible, unsigned focused, unsigned parked, unsigned blocked, uint64_t now);
 int me_update_prefs(me_state *s, const me_prefs *p);
 int me_manual(me_state *s, unsigned ethanol, double value);
-int me_confirm(me_state *s, unsigned active, unsigned pump, unsigned tank);
+int me_confirm(me_state *s, unsigned active, unsigned pump, unsigned tank, uint64_t now);
 void me_samples(me_state *s, uint64_t now, uint64_t frame_at, me_sample ethanol, me_sample level);
 void me_invalidate_live(me_state *s);
 me_view me_get(const me_state *s, uint64_t now);

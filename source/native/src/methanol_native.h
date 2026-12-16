@@ -45,9 +45,9 @@ public:
     }
     // Call on visibility/focus/PDC/reverse events; no launches, writes or disk I/O in handlers.
     void context(bool visible,bool focused,bool verified_park,bool blocked,uint64_t now){
-        bool was=state.visible&&state.focused&&!state.blocked;
+        bool was=state.visible&&state.focused&&state.parked&&!state.blocked;
         me_context(&state,visible,focused,verified_park,blocked,now);
-        if(was&&(!visible||!focused||blocked))stop();
+        if(was&&(!visible||!focused||!verified_park||blocked))stop();
     }
     // Call only after explicit settings confirmation, from tick. No writes for unchanged settings.
     bool save(){unsigned char d[ME_PREF_BYTES];if(!me_encode_prefs(&state.prefs,d))return false;if(saved_valid_&&!memcmp(d,saved_,sizeof d))return true;if(!saveSmallFile(prefs_path_,d,sizeof d))return false;memcpy(saved_,d,sizeof d);saved_valid_=true;return true;}
