@@ -70,6 +70,7 @@
       <raAction id="1049" />
       <raAction id="1050" />
       <raAction id="1051" />
+      <raAction id="1052" />
       <raAction id="1100" />
       <raAction id="1101" />
       <raAction id="1102" />
@@ -116,6 +117,7 @@
       <raDataModel id="425" modelType="Richtext" />
       <raDataModel id="426" modelType="Richtext" />
       <raDataModel id="427" modelType="Richtext" />
+      <raDataModel id="428" modelType="Richtext" />
       <imageIdModel id="319" imageId="55990" />
       <imageIdModel id="320" imageId="56000" />
       <imageIdModel id="340" imageId="55991" />
@@ -392,63 +394,65 @@
       </hmiState>
       <hmiState id="522" parentId="520" text="Vehicle and units">
         <components>
+          <label id="428" model="428" />
+          <button id="238" action="1052" text="Use suggested capacity" />
           <label id="402" model="402" />
-          <button id="238" action="1027" text="Tank capacity coarse -" />
-          <button id="239" action="1028" text="Tank capacity coarse +" />
-          <button id="240" action="1013" text="Tank capacity -" />
-          <button id="241" action="1014" text="Tank capacity +" />
+          <button id="239" action="1027" text="Tank capacity coarse -" />
+          <button id="240" action="1028" text="Tank capacity coarse +" />
+          <button id="241" action="1013" text="Tank capacity -" />
+          <button id="242" action="1014" text="Tank capacity +" />
           <label id="406" model="406" />
-          <button id="242" action="1021" text="Toggle gallons / liters" />
+          <button id="243" action="1021" text="Toggle gallons / liters" />
           <label id="427" model="427" />
         </components>
       </hmiState>
       <hmiState id="523" parentId="520" text="Sources and confirmation">
         <components>
           <label id="407" model="407" />
-          <button id="243" action="1022" text="Toggle ethanol source" />
+          <button id="244" action="1022" text="Toggle ethanol source" />
           <label id="404" model="404" />
-          <button id="244" action="1017" text="Manual ethanol -1%" />
-          <button id="245" action="1018" text="Manual ethanol +1%" />
+          <button id="245" action="1017" text="Manual ethanol -1%" />
+          <button id="246" action="1018" text="Manual ethanol +1%" />
           <label id="408" model="408" />
-          <button id="246" action="1023" text="Toggle fuel level source" />
+          <button id="247" action="1023" text="Toggle fuel level source" />
           <label id="403" model="403" />
-          <button id="247" action="1015" text="Manual remaining fuel -" />
-          <button id="248" action="1016" text="Manual remaining fuel +" />
+          <button id="248" action="1015" text="Manual remaining fuel -" />
+          <button id="249" action="1016" text="Manual remaining fuel +" />
           <label id="409" model="409" />
-          <button id="249" action="1024" text="Confirm measured ethanol (no override)" />
-          <button id="250" action="1025" text="Confirm pump compositions" />
-          <button id="251" action="1026" text="Confirm tank and remaining fuel" />
+          <button id="250" action="1024" text="Confirm measured ethanol (no override)" />
+          <button id="251" action="1025" text="Confirm pump compositions" />
+          <button id="252" action="1026" text="Confirm tank and remaining fuel" />
         </components>
       </hmiState>
       <hmiState id="524" parentId="520" text="Fuel profiles">
         <components>
           <label id="401" model="401" />
-          <button id="252" action="1009" text="Flex fuel -1%" />
-          <button id="253" action="1010" text="Flex fuel +1%" />
-          <button id="254" action="1011" text="Gasoline -1%" />
-          <button id="255" action="1012" text="Gasoline +1%" />
+          <button id="253" action="1009" text="Flex fuel -1%" />
+          <button id="254" action="1010" text="Flex fuel +1%" />
+          <button id="255" action="1011" text="Gasoline -1%" />
+          <button id="256" action="1012" text="Gasoline +1%" />
           <label id="413" model="413" />
-          <button id="256" action="1035" text="Load fuel profile 1" />
-          <button id="257" action="1036" text="Save fuel profile 1" />
+          <button id="257" action="1035" text="Load fuel profile 1" />
+          <button id="258" action="1036" text="Save fuel profile 1" />
           <label id="414" model="414" />
-          <button id="258" action="1037" text="Load fuel profile 2" />
-          <button id="259" action="1038" text="Save fuel profile 2" />
+          <button id="259" action="1037" text="Load fuel profile 2" />
+          <button id="260" action="1038" text="Save fuel profile 2" />
           <label id="415" model="415" />
-          <button id="260" action="1039" text="Load fuel profile 3" />
-          <button id="261" action="1040" text="Save fuel profile 3" />
+          <button id="261" action="1039" text="Load fuel profile 3" />
+          <button id="262" action="1040" text="Save fuel profile 3" />
         </components>
       </hmiState>
       <hmiState id="525" parentId="520" text="Saved targets">
         <components>
           <label id="416" model="416" />
-          <button id="262" action="1041" text="Load target 1" />
-          <button id="263" action="1042" text="Save target 1" />
+          <button id="263" action="1041" text="Load target 1" />
+          <button id="264" action="1042" text="Save target 1" />
           <label id="417" model="417" />
-          <button id="264" action="1043" text="Load target 2" />
-          <button id="265" action="1044" text="Save target 2" />
+          <button id="265" action="1043" text="Load target 2" />
+          <button id="266" action="1044" text="Save target 2" />
           <label id="418" model="418" />
-          <button id="266" action="1045" text="Load target 3" />
-          <button id="267" action="1046" text="Save target 3" />
+          <button id="267" action="1045" text="Load target 3" />
+          <button id="268" action="1046" text="Save target 3" />
         </components>
       </hmiState>
       <hmiState id="526" parentId="520" text="Verify fill">
@@ -456,10 +460,10 @@
           <label id="419" model="419" />
           <label id="420" model="420" />
           <label id="421" model="421" />
-          <button id="268" action="1047" text="Start post-fill verification" />
-          <button id="269" action="1024" text="Confirm measured ethanol (no override)" />
-          <button id="270" action="1048" text="Save verified reading" />
-          <button id="271" action="1049" text="Mark fill unverified" />
+          <button id="269" action="1047" text="Start post-fill verification" />
+          <button id="270" action="1024" text="Confirm measured ethanol (no override)" />
+          <button id="271" action="1048" text="Save verified reading" />
+          <button id="272" action="1049" text="Mark fill unverified" />
         </components>
       </hmiState>
       <hmiState id="527" parentId="520" text="Refueling history">
@@ -467,13 +471,13 @@
           <label id="422" model="422" />
           <label id="423" model="423" />
           <label id="424" model="424" />
-          <button id="272" action="1050" text="Previous fill" />
-          <button id="273" action="1051" text="Next fill" />
+          <button id="273" action="1050" text="Previous fill" />
+          <button id="274" action="1051" text="Next fill" />
         </components>
       </hmiState>
       <hmiState id="529" parentId="520" text="Appearance (reserved)">
         <components>
-          <button id="274" action="520" text="Back to planner" />
+          <button id="275" action="520" text="Back to planner" />
         </components>
       </hmiState>
       <hmiState id="528" parentId="520" text="Live data">

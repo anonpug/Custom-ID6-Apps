@@ -10,7 +10,7 @@ APP='MEthanol'; BG=(13,16,19,255); PANEL=(26,31,35,255); STROKE=(63,72,79,255); 
 # x, y, width, height, font size, bold, color, alignment
 LABELS=[(85,168,285,94,77,True,WHITE,1),(85,301,285,39,28,True,WHITE,1),(477,130,310,130,84,True,WHITE,1),(464,280,337,35,23,False,MUTED,1),(464,319,337,34,24,False,WHITE,1),(871,138,344,55,49,True,CYAN,2),(871,242,344,55,49,True,WHITE,2),(871,317,344,33,26,True,WHITE,2),(35,438,950,37,22,False,WHITE,0),(750,5,490,37,19,False,MUTED,2)]
 PRESETS=['E30','E40','E50','E60','E85','Custom']
-ACTIONS=['E30','E40','E50','E60','E85','Lock pre-refueling plan','Reset plan / new fueling','Target -1%','Target +1%','Flex fuel -1%','Flex fuel +1%','Gasoline -1%','Gasoline +1%','Tank capacity -','Tank capacity +','Manual remaining fuel -','Manual remaining fuel +','Manual ethanol -1%','Manual ethanol +1%','Fill amount -','Fill amount +','Toggle gallons / liters','Toggle ethanol source','Toggle fuel level source','Confirm measured ethanol (no override)','Confirm pump compositions','Confirm tank and remaining fuel','Tank capacity coarse -','Tank capacity coarse +','Full tank','Partial fill','Minimum fill','Tolerance -1 pp','Tolerance +1 pp','Use nearest achievable target'] + [f'{verb} fuel profile {i}' for i in range(1,4) for verb in ('Load','Save')] + [f'{verb} target {i}' for i in range(1,4) for verb in ('Load','Save')] + ['Start post-fill verification','Save verified reading','Mark fill unverified','Previous fill','Next fill']
+ACTIONS=['E30','E40','E50','E60','E85','Lock pre-refueling plan','Reset plan / new fueling','Target -1%','Target +1%','Flex fuel -1%','Flex fuel +1%','Gasoline -1%','Gasoline +1%','Tank capacity -','Tank capacity +','Manual remaining fuel -','Manual remaining fuel +','Manual ethanol -1%','Manual ethanol +1%','Fill amount -','Fill amount +','Toggle gallons / liters','Toggle ethanol source','Toggle fuel level source','Confirm measured ethanol (no override)','Confirm pump compositions','Confirm tank and remaining fuel','Tank capacity coarse -','Tank capacity coarse +','Full tank','Partial fill','Minimum fill','Tolerance -1 pp','Tolerance +1 pp','Use nearest achievable target'] + [f'{verb} fuel profile {i}' for i in range(1,4) for verb in ('Load','Save')] + [f'{verb} target {i}' for i in range(1,4) for verb in ('Load','Save')] + ['Start post-fill verification','Save verified reading','Mark fill unverified','Previous fill','Next fill','Use suggested capacity']
 def font(size,bold=False):
     try:
         from system_fonts import FONTS
@@ -74,7 +74,7 @@ def gen_xml():
     for i in range(len(ACTIONS)):ET.SubElement(acts,'raAction',id=str(1000+i))
     for i in range(6):ET.SubElement(acts,'raAction',id=str(1100+i))
     models=ET.SubElement(a,'models')
-    for i in list(range(300,310))+list(range(400,428)):ET.SubElement(models,'raDataModel',id=str(i),modelType='Richtext')
+    for i in list(range(300,310))+list(range(400,429)):ET.SubElement(models,'raDataModel',id=str(i),modelType='Richtext')
     for i,pic in [(319,55990),(320,56000),(340,55991)]+[(330+i,56100) for i in range(6)]:ET.SubElement(models,'imageIdModel',id=str(i),imageId=str(pic))
     ET.SubElement(models,'raPreviewModel',id='950',modelType='StatePreview',previewState='196')
     ET.SubElement(models,'imageIdModel',id='951',imageId='59000')
@@ -94,7 +94,7 @@ def gen_xml():
     groups=[
       (520,100,'Fuel planner',[(410,[]),(None,[('Plan',521),('Fuel profiles',524),('Vehicle and units',522),('Sources and confirmation',523),('Saved targets',525),('Verify fill',526),('Refueling history',527),('Live data',528)])]),
       (521,520,'Plan',[(405,[29,30,31,19,20]),(400,[7,8]),(411,[32,33]),(412,[34]),(None,[5,6])]),
-      (522,520,'Vehicle and units',[(402,[27,28,13,14]),(406,[21]),(427,[])]),
+      (522,520,'Vehicle and units',[(428,[52]),(402,[27,28,13,14]),(406,[21]),(427,[])]),
       (523,520,'Sources and confirmation',[(407,[22]),(404,[17,18]),(408,[23]),(403,[15,16]),(409,[24,25,26])]),
       (524,520,'Fuel profiles',[(401,[9,10,11,12]),(413,[35,36]),(414,[37,38]),(415,[39,40])]),
       (525,520,'Saved targets',[(416,[41,42]),(417,[43,44]),(418,[45,46])]),

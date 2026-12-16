@@ -8,7 +8,7 @@ class Resources(unittest.TestCase):
   app=ET.parse(N/'tools/layouts/MEthanol.xml').getroot().find('pluginApp')
   acts={int(x.get('id')) for x in app.find('actions')};models={int(x.get('id')) for x in app.find('models')};pages={int(x.get('id')) for x in app.find('hmiStates')}
   self.assertEqual(len(acts),len(app.find('actions')));self.assertEqual(len(models),len(app.find('models')));self.assertEqual(pages,{100,196,*range(520,530)})
-  self.assertTrue(set(range(1000,1052))<=acts);self.assertTrue(set(range(1100,1106))<=acts)
+  self.assertTrue(set(range(1000,1053))<=acts);self.assertTrue(set(range(1100,1106))<=acts)
   for e in app.iter():
    for attr,pool in [('action',acts),('selectAction',acts),('model',models),('imageModel',models),('target',pages),('parentId',pages),('previewModel',models),('previewState',pages)]:
     if e.get(attr):self.assertIn(int(e.get(attr)),pool)
@@ -34,7 +34,7 @@ class Resources(unittest.TestCase):
    self.assertEqual((props['9'],props['10']),('549','484'))
   # Native actions, pages and layout must agree; every new action is reachable.
   native=(N/'src/methanol.cpp').read_text()
-  self.assertEqual(set(map(int,re.findall(r'ACT\((\d+)\)',native))),set(range(52)))
-  self.assertEqual({int(x.get('action')) for x in app.iter('button') if 1000<=int(x.get('action'))<1100},set(range(1000,1052)))
+  self.assertEqual(set(map(int,re.findall(r'ACT\((\d+)\)',native))),set(range(53)))
+  self.assertEqual({int(x.get('action')) for x in app.iter('button') if 1000<=int(x.get('action'))<1100},set(range(1000,1053)))
   self.assertEqual((N/'plugin/MEthanol.xml').read_bytes(),(N/'tools/layouts/MEthanol.xml').read_bytes())
 if __name__=='__main__':unittest.main()

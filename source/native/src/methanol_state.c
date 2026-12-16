@@ -2,6 +2,7 @@
 #include "methanol_state.h"
 #include <string.h>
 #include <math.h>
+#include <stdlib.h>
 static int range(double v,double lo,double hi){return v>=lo && v<=hi;}
 static int can_observe(const me_state *s){return s->visible && s->focused && (s->parked || s->drive_view) && !s->blocked;}
 static int can_edit(const me_state *s){return can_observe(s) && s->parked;}
@@ -19,7 +20,7 @@ int me_prefs_valid(const me_prefs *p){
  return 1;
 }
 void me_init(me_state *s){memset(s,0,sizeof *s);me_defaults(&s->prefs);}
-void me_invalidate_live(me_state *s){s->ethanol.valid=s->level.valid=0;s->last_frame=0;s->trend_count=0;}
+void me_invalidate_live(me_state *s){s->ethanol.valid=s->level.valid=0;s->last_frame=0;s->trend_count=0;s->capacity_count=0;s->capacity_level_at=0;}
 void me_context(me_state *s,unsigned visible,unsigned focused,unsigned parked,unsigned blocked,uint64_t now){me_context_mode(s,visible,focused,parked,0,blocked,now);}
 void me_context_mode(me_state *s,unsigned visible,unsigned focused,unsigned parked,unsigned drive_view,unsigned blocked,uint64_t now){
  drive_view=!!drive_view && !parked;
@@ -32,9 +33,9 @@ void me_context_mode(me_state *s,unsigned visible,unsigned focused,unsigned park
 }
 int me_update_prefs(me_state *s,const me_prefs *p){if(!can_edit(s)||s->locked||!me_prefs_valid(p))return 0;
  if(p->gas!=s->prefs.gas||p->flex!=s->prefs.flex)s->pump_confirmed=0;
- if(p->capacity!=s->prefs.capacity){s->tank_confirmed=0;s->manual_remaining_set=0;}
+ if(p->capacity!=s->prefs.capacity){s->tank_confirmed=0;s->manual_remaining_set=0;s->capacity_count=0;s->capacity_level_at=0;}
  if(p->ethanol_manual!=s->prefs.ethanol_manual){s->trend_count=0;s->active_confirmed=0;s->manual_ethanol_set=0;}
- if(p->level_manual!=s->prefs.level_manual){s->tank_confirmed=0;s->manual_remaining_set=0;}
+ if(p->level_manual!=s->prefs.level_manual){s->tank_confirmed=0;s->manual_remaining_set=0;s->capacity_count=0;s->capacity_level_at=0;}
  s->prefs=*p;return 1;}
 int me_manual(me_state *s,unsigned ethanol,double v){if(!can_edit(s)||s->locked)return 0;
  if(ethanol){if(!s->prefs.ethanol_manual||!range(v,0,100))return 0;s->manual_ethanol=v;s->manual_ethanol_set=1;s->active_confirmed=0;}
@@ -48,11 +49,58 @@ int me_confirm(me_state *s,unsigned active,unsigned pump,unsigned tank,uint64_t 
  s->active_confirmed=!!active;s->pump_confirmed=!!pump;s->tank_confirmed=!!tank;return 1;
 }
 static int fresh(me_sample x,uint64_t now,uint64_t opened,uint64_t max_age){return x.valid && x.at>=opened && x.at<=now && now-x.at<max_age && range(x.value,0,100);}
+/* Strict, bounded decoder for the documented sensors.fuel object. Unknown
+ * fields, duplicate fields, error responses and non-JSON values fail closed. */
+static const char *skip_ws(const char *p){while(*p==' '||*p=='\t'||*p=='\r'||*p=='\n')++p;return p;}
+static int token(const char **p,const char *s){size_t n=strlen(s);*p=skip_ws(*p);if(strncmp(*p,s,n))return 0;*p+=n;return 1;}
+static int fuel_number(const char **p,double *value){
+ const char *a=skip_ws(*p),*b=a;char *end;double n;
+ if(*b<'0'||*b>'9')return 0;
+ if(*b=='0')++b;else while(*b>='0'&&*b<='9')++b;
+ if(*b=='.'){++b;if(*b<'0'||*b>'9')return 0;while(*b>='0'&&*b<='9')++b;}
+ n=strtod(a,&end);if(end!=b||!range(n,0,100000))return 0;*p=b;*value=n;return 1;
+}
+int me_parse_fuel_liters(const char *payload,double *liters){
+ const char *p=payload;unsigned i,seen=0,bit;double v,l=0;
+ if(!p||!liters||strlen(p)>255||!token(&p,"{")||!token(&p,"\"fuel\"")||!token(&p,":")||!token(&p,"{"))return 0;
+ for(i=0;i<3;i++){
+  if(token(&p,"\"tanklevel\""))bit=1;else if(token(&p,"\"range\""))bit=2;else if(token(&p,"\"reserve\""))bit=4;else return 0;
+  if((seen&bit)||!token(&p,":")||!fuel_number(&p,&v))return 0;
+  seen|=bit;if(bit==1)l=v;
+  if(i<2&&!token(&p,","))return 0;
+ }
+ if(!token(&p,"}")||!token(&p,"}")||*skip_ws(p)||!range(l,0,200))return 0;
+ *liters=l;return 1;
+}
+void me_capacity_observe(me_state *s,uint64_t now,const char *payload){
+ double liters,capacity;unsigned n=s->capacity_count;
+ if(!can_edit(s)||s->locked||s->prefs.level_manual||!me_parse_fuel_liters(payload,&liters)||!s->last_frame||now<s->last_frame||now-s->last_frame>=2500||!fresh(s->level,now,s->opened,2000)||!range(s->level.value,25,85)||liters<5){s->capacity_count=0;s->capacity_level_at=0;return;}
+ if(s->level.at<=s->capacity_level_at)return;
+ capacity=100.*liters/s->level.value;
+ if(!range(capacity,20,150)){s->capacity_count=0;s->capacity_level_at=0;return;}
+ if(n&&(now<=s->capacity_at[n-1]||now-s->capacity_at[0]>30000||fabs(capacity-s->capacity_pairs[n-1])>2.))n=0;
+ if(n&&now-s->capacity_at[n-1]<1000)return;
+ if(n==3){memmove(s->capacity_pairs,s->capacity_pairs+1,2*sizeof(double));memmove(s->capacity_at,s->capacity_at+1,2*sizeof(uint64_t));n=2;}
+ s->capacity_pairs[n]=capacity;s->capacity_at[n]=now;s->capacity_count=n+1;s->capacity_level_at=s->level.at;s->capacity_last_pct=s->level.value;
+}
+int me_capacity_suggest(const me_state *s,uint64_t now,double *liters){
+ double lo,hi,v;unsigned i;
+ if(!liters||!can_edit(s)||s->locked||s->prefs.level_manual||s->capacity_count!=3||now<s->capacity_at[2]||now-s->capacity_at[2]>=15000||!s->last_frame||now<s->last_frame||now-s->last_frame>=2500||!fresh(s->level,now,s->opened,2000)||!range(s->level.value,25,85)||fabs(s->level.value-s->capacity_last_pct)>2.)return 0;
+ lo=hi=s->capacity_pairs[0];for(i=1;i<3;i++){v=s->capacity_pairs[i];if(v<lo)lo=v;if(v>hi)hi=v;}
+ if(hi-lo>2.||s->capacity_at[2]-s->capacity_at[0]<2000)return 0;
+ *liters=floor((s->capacity_pairs[0]+s->capacity_pairs[1]+s->capacity_pairs[2])/3.+.5);return 1;
+}
+int me_capacity_accept(me_state *s,uint64_t now){
+ me_prefs p=s->prefs;double liters;
+ if(!me_capacity_suggest(s,now,&liters)||p.fill>liters)return 0;
+ p.capacity=liters;if(!me_update_prefs(s,&p))return 0;
+ s->tank_confirmed=0;s->manual_remaining_set=0;s->capacity_count=0;s->capacity_level_at=0;return 1;
+}
 void me_samples(me_state *s,uint64_t now,uint64_t at,me_sample e,me_sample l){
  if(!can_observe(s)||at<s->opened||at>now||now-at>=2500||(s->last_frame && at<=s->last_frame))return;
  s->last_frame=at;s->ethanol=e;s->level=l;
  if(e.at>at||!fresh(e,now,s->opened,6500))s->ethanol.valid=0;
- if(l.at>at||!fresh(l,now,s->opened,3500))s->level.valid=0;
+ if(l.at>at||!fresh(l,now,s->opened,3500)){s->level.valid=0;s->capacity_count=0;s->capacity_level_at=0;}
  if(!s->ethanol.valid){s->trend_count=0;return;}
  if(!s->trend_count || e.at>s->trend_at[s->trend_count-1]){
   if(s->trend_count && e.at-s->trend_at[s->trend_count-1]>8000)s->trend_count=0;

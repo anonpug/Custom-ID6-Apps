@@ -36,9 +36,9 @@ const char kPrefs[]="/var/opt/hmi/data/ID5/MEthanol.prefs";
 const DashConfig kDash={"MEthanol","/var/opt/hmi/data/ID5/Plugins/MEthanol/dash-screen-qnx","/var/opt/hmi/data/ID5/Plugins/MEthanol/MEthanol_screen.pak",ME_SCREEN_CONTROL_PORT,ME_SCREEN_STATUS_PORT,ME_SCREEN_SURFACE};
 const unsigned kPreset[]={30,40,50,60,85};
 const unsigned kPages[]={100,520,521,522,523,524,525,526,527,528,529};
-const unsigned kActions=52;
+const unsigned kActions=53;
 const unsigned kPageCount=sizeof kPages/sizeof kPages[0];
-const unsigned kSettingsCount=28;
+const unsigned kSettingsCount=29;
 static double bound(double v,double lo,double hi){return v<lo?lo:v>hi?hi:v;}
 static int first_number(const char *p){for(;*p;p++)if(*p>='0'&&*p<='9')return atoi(p);return -1;}
 }
@@ -68,7 +68,14 @@ class MEthanol:public bmw::PluginApp {
       // On a context transition, stop non-Park observation until a new focus/visibility event.
       if(!park_&&drive_)native_.context(false,false,false,false,true,bd_mono_ms());
       schedule();return true;}
-    void registerData(){typedef bmw::Delegate<bool,const bmw::BasicString<unsigned short>&> D;D d;d.m_obj=this;d.m_exec=&D::execImpl<MEthanol,&MEthanol::onGear>;bmw::BasicString<char> gear("driving.gear");cdsAddPropertyChangedEventHandler(gear,0,d);d.m_exec=&D::execImpl<MEthanol,&MEthanol::onPdc>;bmw::BasicString<char> pdc("sensors.PDCStatus");cdsAddPropertyChangedEventHandler(pdc,0,d);d.m_exec=&D::execImpl<MEthanol,&MEthanol::onContext>;bmw::BasicString<char> ctx("hmi.graphicalContext");cdsAddPropertyChangedEventHandler(ctx,0,d);registered_=true;}
+#if defined(ME_ENABLE_CDS_CAPACITY) && ME_ENABLE_CDS_CAPACITY
+    bool onFuel(const bmw::BasicString<unsigned short>&v){char t[256];dash_narrow(v,t,sizeof t);me_capacity_observe(&native_.state,bd_mono_ms(),t);schedule();return true;}
+#endif
+    void registerData(){typedef bmw::Delegate<bool,const bmw::BasicString<unsigned short>&> D;D d;d.m_obj=this;d.m_exec=&D::execImpl<MEthanol,&MEthanol::onGear>;bmw::BasicString<char> gear("driving.gear");cdsAddPropertyChangedEventHandler(gear,0,d);d.m_exec=&D::execImpl<MEthanol,&MEthanol::onPdc>;bmw::BasicString<char> pdc("sensors.PDCStatus");cdsAddPropertyChangedEventHandler(pdc,0,d);d.m_exec=&D::execImpl<MEthanol,&MEthanol::onContext>;bmw::BasicString<char> ctx("hmi.graphicalContext");cdsAddPropertyChangedEventHandler(ctx,0,d);
+#if defined(ME_ENABLE_CDS_CAPACITY) && ME_ENABLE_CDS_CAPACITY
+      d.m_exec=&D::execImpl<MEthanol,&MEthanol::onFuel>;bmw::BasicString<char> fuel("sensors.fuel");cdsAddPropertyChangedEventHandler(fuel,0,d);
+#endif
+      registered_=true;}
     void applyOne(unsigned a,uint64_t now){if(!editable())return;me_state &s=native_.state;me_prefs p=s.prefs;double step=p.units?1.:0.3785411784;
       if(a<5)p.target=kPreset[a];else if(a==5){if(me_lock(&s,now))save_pending_=true;return;}else if(a==6){me_reset(&s,now);return;}
       else if(a==7||a==8)p.target=bound(p.target+(a==7?-1:1),0,100);
@@ -99,6 +106,7 @@ class MEthanol:public bmw::PluginApp {
       else if(a==49){if(me_discard_fill(&s))save_pending_=true;return;}
       else if(a==50){if(history_>0)--history_;return;}
       else if(a==51){if(history_+1<p.history_count)++history_;return;}
+      else if(a==52){if(me_capacity_accept(&s,now))save_pending_=true;return;}
       if(me_update_prefs(&s,&p))save_pending_=true;
     }
     void apply(uint64_t now){
@@ -128,8 +136,14 @@ class MEthanol:public bmw::PluginApp {
       snprintf(v[25],96,"Sensor: %s",p.ethanol_manual?"manual":me_stable(&s,now)?"stable":"waiting for stable samples");
       unsigned at=0;for(unsigned i=0;view.has_ethanol&&!p.ethanol_manual&&i<s.trend_count&&at<90;i++){int n=snprintf(v[26]+at,96-at,"%s%.0f",i?" / ":"E",s.trend[i]);if(n<0||(unsigned)n>=96-at)break;at+=(unsigned)n;}if(!at)snprintf(v[26],96,"No fresh live trend samples");
       if(view.has_level&&p.capacity>0)snprintf(v[27],96,"Est. tank %.0f%% | %.1f %s",100*view.remaining/p.capacity,view.remaining*f,u);else snprintf(v[27],96,"Estimated tank level unavailable");
+      double suggested=0;
+#if defined(ME_ENABLE_CDS_CAPACITY) && ME_ENABLE_CDS_CAPACITY
+      if(me_capacity_suggest(&s,now,&suggested))snprintf(v[28],96,"Suggested %.1f %s - check vehicle spec",suggested*f,u);else snprintf(v[28],96,"Auto estimate waiting - manual adjustment available");
+#else
+      (void)suggested;snprintf(v[28],96,"Auto estimate unavailable - enter capacity manually");
+#endif
       // Map each model to the page that owns it; send only focused page changes.
-      const unsigned masks[]={4u,32u,8u,16u,16u,4u,8u,16u,16u,16u,2u,4u,4u,32u,32u,32u,64u,64u,64u,128u,128u,128u,256u,256u,256u,512u,512u,8u};
+      const unsigned masks[]={4u,32u,8u,16u,16u,4u,8u,16u,16u,16u,2u,4u,4u,32u,32u,32u,64u,64u,64u,128u,128u,128u,256u,256u,256u,512u,512u,8u,8u};
       for(unsigned i=0;i<kSettingsCount&&budget;i++)if((masks[i]&visible_&focused_)&&strcmp(v[i],shown_[i])){trace_update(this,"MEthanol",400u+i,bmw::BasicString<char>(v[i]));snprintf(shown_[i],96,"%s",v[i]);--budget;}
       if(visible_&focused_&512u){for(unsigned i=0;i<12&&budget;i++){
         const unsigned value=(!p.ethanol_manual&&view.has_ethanol&&i<s.trend_count)?58011u+(unsigned)(s.trend[i]/5.+.5):58010u;
@@ -167,7 +181,7 @@ public:
 #undef FOCUS
       for(unsigned i=0;i<kPageCount;i++){a.m_exec=shows[i];addHandler(kPages[i],11u,a);a.m_exec=focuses[i];addHandler(kPages[i],1u,a);}
 #define ACT(i) &A::execImpl<MEthanol,&MEthanol::action<i> >
-      static const H h[]={ACT(0),ACT(1),ACT(2),ACT(3),ACT(4),ACT(5),ACT(6),ACT(7),ACT(8),ACT(9),ACT(10),ACT(11),ACT(12),ACT(13),ACT(14),ACT(15),ACT(16),ACT(17),ACT(18),ACT(19),ACT(20),ACT(21),ACT(22),ACT(23),ACT(24),ACT(25),ACT(26),ACT(27),ACT(28),ACT(29),ACT(30),ACT(31),ACT(32),ACT(33),ACT(34),ACT(35),ACT(36),ACT(37),ACT(38),ACT(39),ACT(40),ACT(41),ACT(42),ACT(43),ACT(44),ACT(45),ACT(46),ACT(47),ACT(48),ACT(49),ACT(50),ACT(51)};
+      static const H h[]={ACT(0),ACT(1),ACT(2),ACT(3),ACT(4),ACT(5),ACT(6),ACT(7),ACT(8),ACT(9),ACT(10),ACT(11),ACT(12),ACT(13),ACT(14),ACT(15),ACT(16),ACT(17),ACT(18),ACT(19),ACT(20),ACT(21),ACT(22),ACT(23),ACT(24),ACT(25),ACT(26),ACT(27),ACT(28),ACT(29),ACT(30),ACT(31),ACT(32),ACT(33),ACT(34),ACT(35),ACT(36),ACT(37),ACT(38),ACT(39),ACT(40),ACT(41),ACT(42),ACT(43),ACT(44),ACT(45),ACT(46),ACT(47),ACT(48),ACT(49),ACT(50),ACT(51),ACT(52)};
 #undef ACT
       for(unsigned i=0;i<kActions;i++){a.m_exec=h[i];addHandler(1000u+i,a);}
 #define SEL(i) &A::execImpl<MEthanol,&MEthanol::select<i> >

@@ -34,5 +34,26 @@ int main(void){
  p=s.prefs;p.target=50;assert(!me_update_prefs(&s,&p)&&!me_manual(&s,1,45)&&!me_confirm(&s,1,1,1,301)&&!me_lock(&s,301)&&!me_reset(&s,301)&&!me_profile(&s,0,1)&&!me_saved_target(&s,0,1)&&!me_begin_verify(&s,301)&&!me_discard_fill(&s));assert(!me_get(&s,2801).has_ethanol);
  me_context_mode(&s,1,1,0,1,1,2802);feed(&s,2803,45);assert(!me_get(&s,2803).has_ethanol&&!s.last_frame);me_context_mode(&s,1,1,0,0,0,2804);feed(&s,2805,45);assert(!me_get(&s,2805).has_ethanol);
  me_context(&s,1,1,1,0,2806);feed(&s,2807,45);assert(me_get(&s,2807).phase==ME_CONFIRM_ETHANOL);
- puts("advanced planner, profiles, history, verification, migration and read-only drive tests passed");return 0;
+ /* Sensor capacity is a proposal, never a silent guess or override. */
+ {double liters=0;const char *fuel="{\"fuel\":{\"range\":522,\"reserve\":0,\"tanklevel\":18}}";
+ assert(me_parse_fuel_liters(fuel,&liters)&&near(liters,18));
+ assert(me_parse_fuel_liters(" { \"fuel\": { \"tanklevel\": 18.5, \"reserve\": 0, \"range\": 522 } } ",&liters)&&near(liters,18.5));
+ assert(!me_parse_fuel_liters("{\"error\":400}",&liters));
+ assert(!me_parse_fuel_liters("{\"fuel\":{\"range\":522,\"tanklevel\":18,\"tanklevel\":18}}",&liters));
+ assert(!me_parse_fuel_liters("{\"fuel\":{\"range\":522,\"reserve\":0,\"tanklevel\":255}}",&liters));
+ assert(!me_parse_fuel_liters("{\"fuel\":{\"range\":522,\"reserve\":0,\"tanklevel\":NaN}}",&liters));
+ me_init(&s);me_context(&s,1,1,1,0,100);
+ feed(&s,200,30);me_capacity_observe(&s,200,fuel);me_capacity_observe(&s,201,fuel);assert(s.capacity_count==1&&!me_capacity_suggest(&s,201,&liters));
+ feed(&s,1200,30);me_capacity_observe(&s,1200,fuel);feed(&s,2200,30);me_capacity_observe(&s,2200,fuel);
+ assert(me_capacity_suggest(&s,2200,&liters)&&near(liters,60)&&s.prefs.capacity==0);
+ assert(!me_capacity_suggest(&s,4700,&liters));assert(me_capacity_accept(&s,2200)&&near(s.prefs.capacity,60)&&!s.tank_confirmed);
+ assert(me_encode_prefs(&s.prefs,bytes)&&me_decode_prefs(bytes,sizeof bytes,&q)&&near(q.capacity,60));
+ p=s.prefs;p.capacity=55;assert(me_update_prefs(&s,&p));
+ feed(&s,3200,30);me_capacity_observe(&s,3200,fuel);feed(&s,4200,30);me_capacity_observe(&s,4200,fuel);feed(&s,5200,30);me_capacity_observe(&s,5200,fuel);
+ assert(me_capacity_suggest(&s,5200,&liters)&&near(s.prefs.capacity,55));
+ me_context(&s,1,1,0,0,5201);assert(!me_capacity_suggest(&s,5201,&liters)&&!me_capacity_accept(&s,5201));
+ me_context(&s,1,1,1,0,5202);assert(!me_capacity_suggest(&s,5202,&liters));
+ feed(&s,5300,30);me_capacity_observe(&s,5300,fuel);feed(&s,6300,30);me_capacity_observe(&s,6300,fuel);feed(&s,7300,30);me_capacity_observe(&s,7300,"{\"error\":400}");assert(!me_capacity_suggest(&s,7300,&liters));
+ }
+ puts("advanced planner, profiles, history, verification, migration, read-only drive and capacity tests passed");return 0;
 }
