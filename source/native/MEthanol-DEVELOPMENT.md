@@ -5,3 +5,47 @@ Native ID6 ethanol blend planner for 1280×480 displays. This is a development b
 Design: read-only MHD+ active ethanol and OBD fuel level, independent manual fallbacks, target presets/custom blend, full/partial fill, editable measured pump composition and tank capacity, liters/US gallons, persistent preferences and an explicitly locked pre-refueling plan. Active ethanol may not equal sensor ethanol if overridden. Nominal capacity is an estimate; never top off after nozzle shutoff. Use only blends supported by the tune and fuel system.
 
 Release gates: host tests, native QNX compile/link with matching BMW ABI, collision-free port/surface allocation, verified Park/CDS mapping, rotary controller and camera/PDC preemption tests, actual sensor verification, and installer/uninstaller/recovery validation. No vehicle writes or safety interlock bypasses.
+
+## Host validation on 2026-12-16
+
+Windows host with Zig 0.13.0, Python 3.13, Pillow 13, Node 24 and Go 1.27.3. Make and Cygwin were absent, so the test executables were compiled directly. Commands below use shell notation with temporary tool paths omitted. Run from `source/native` with `build-me` present.
+
+```sh
+set -e
+for suite in mix state properties advanced; do
+  zig cc -O2 -UNDEBUG -std=c99 -Wall -Wextra -Werror -pedantic -Isrc src/methanol_mix.c src/methanol_state.c src/methanol_ui.c tests/test_methanol_$suite.c -lm -o build-me/test_$suite.exe
+  ./build-me/test_$suite.exe
+done
+for unit in state mix ui; do
+  zig cc -O2 -UNDEBUG -std=c99 -Isrc -c src/methanol_$unit.c -o build-me/$unit.o
+done
+zig c++ -std=gnu++98 -UNDEBUG -Wall -Wextra -Werror -fno-exceptions -fno-rtti -Itests/stubs -Isrc tests/test_methanol_plugin.cpp build-me/mix.o build-me/ui.o build-me/state.o -o build-me/plugin-test.exe
+./build-me/plugin-test.exe
+python3 tests/test_methanol_resources.py
+python3 tests/test_methanol_pack.py
+python3 tests/test_upstream_ports.py
+node tests/test_methanol_tester.js
+bash -n build-methanol.sh
+cd ..
+go test display.go display_methanol_test.go -v
+go vet ./...
+python3 -m unittest discover -s tools -p 'test_*.py'
+node tools/test_trust_flow.js
+node tools/test_android_shim.js
+node --check web/app.js
+```
+
+These checks passed, including 100,000 generated blends, dispatcher simulation, 53 action bindings, six display geometries and six upstream Python tests. The Node controller test uses a simulated button list. Browser rendering and vehicle hardware were not exercised.
+
+The following compile-only checks passed against the repository SDK headers. These synthetic test definitions are unrelated to target configuration and must never be used for deployment.
+
+```sh
+# From source/native
+compile_host() {
+  zig c++ -target x86_64-linux-gnu -std=gnu++98 -Wall -Wextra -Werror -c -Isrc -Isdk '-DME_PARK_CDS_PAYLOAD="host-park"' -DME_COLLECTOR_PORT=61001 -DME_SCREEN_CONTROL_PORT=61002 -DME_SCREEN_STATUS_PORT=61003 -DME_SCREEN_SURFACE=0 "$@" src/methanol.cpp
+}
+compile_host -o build-me/park.o
+compile_host -o build-me/plugin.o '-DME_DRIVE_CDS_PAYLOAD="host-drive"' -DME_ENABLE_CDS_CAPACITY=1
+```
+
+`go test ./...` passed packkey but stopped at the installer helper because POSIX cc was unavailable. Full upstream native tests require a POSIX toolchain. `bash build-methanol.sh` stopped at the required ME_CONFIG_HEADER guard. The QNX toolchain, private frameworks and reviewed target configuration were unavailable.

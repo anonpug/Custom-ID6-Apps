@@ -1,0 +1,58 @@
+// Offline controller regression tests. Model the button list, not browser layout.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const html = fs.readFileSync(path.join(__dirname, '../../../docs/MEthanol/MEthanol-tester.html'), 'utf8');
+const elements = new Map();
+function element(id) {
+    if (!elements.has(id)) elements.set(id, {
+        style: {setProperty() {}}, classList: {add() {}, remove() {}},
+        scrollTop: 0, clientWidth: 1280, click() { this.onclick(); },
+        getBoundingClientRect() { return {top: 0, bottom: 100}; },
+        set innerHTML(text) {
+            this.buttons = [...text.matchAll(/<button data-action="(act\d+)"([^>]*)>/g)]
+                .filter(m => !m[2].includes('disabled'))
+                .map(m => ({...element('button'), dataset: {action: m[1]}}));
+        },
+        querySelectorAll(q) { return q.includes('data-action') ? this.buttons : []; },
+        querySelector: element,
+    });
+    return elements.get(id);
+}
+let key;
+const document = {getElementById: element, documentElement: element('root'),
+    querySelector: element, addEventListener(type, fn) { if (type === 'keydown') key = fn; }};
+const context = vm.createContext({document, window: {matchMedia: () => ({}), addEventListener() {}}});
+const run = source => vm.runInContext(source, context);
+run(html.split('<script>')[1].split('</script>')[0]);
+assert.equal(run('result().ready'), true);
+run('turn(-1); turn(-1); push()');
+assert.equal(run('page'), 0);
+assert.equal(run('pane'), 'options');
+run('turn(1); turn(1); back(); push()');
+assert.equal(run('optionFocus[0]'), 2);
+run('back(); back()');
+assert.equal(run('focus'), 5);
+run('verticalTilt(-1)');
+assert.equal(run('page'), 7);
+run('back(); back(); option(); turn(1); turn(1); turn(1)');
+assert.equal(run('page'), 3);
+assert.equal(run('S.target'), 40);
+key({target: {}, key: 'Enter', repeat: true, preventDefault() {}});
+assert.equal(run('pane'), 'categories');
+run('push(); turn(1); turn(1)');
+const remembered = run('optionKey[page]');
+run("$('content').buttons.shift(); highlight()");
+assert.equal(run('optionKey[page]'), remembered);
+run("back(); back(); turn(1); $('pdc').checked=true; $('pdc').onchange(); turn(1); push()");
+assert.equal(run('page'), -1);
+run("$('pdc').checked=false; $('pdc').onchange()");
+assert.equal(run('focus'), 0);
+assert.equal(run('V.confirmed.join()'), 'false,true,false');
+run("$('ethanol').value=''; $('ethanol').onchange()");
+assert.equal(run('V.e'), 30);
+run("$('park').checked=false; $('park').onchange(); setTarget(60); lock()");
+assert.equal(run('S.target'), 40);
+assert.equal(run('V.locked'), null);
+console.log('Offline tester controller checks passed');

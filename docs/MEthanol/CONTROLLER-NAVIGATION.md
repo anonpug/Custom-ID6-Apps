@@ -14,6 +14,12 @@ The two-column OPTION prototype in [MEthanol-tester.html](MEthanol-tester.html) 
 
 The HTML prototype maps Left/Right to horizontal tilt, Shift+Up/Down to vertical tilt and Up/Down to rotation. Separate on-screen tilt controls are provided. It was exercised in Chromium with network disabled at 1280x780, 832x384 and 384x832 browser viewports, including focus restoration, push, BACK and simulated accent selection.
 
+## Rotary focus and interruptions
+
+Native input belongs to one focused, visible page. A focus handoff cancels its pending presses. A late hide or focus-out from the previous page leaves the new page's queue intact. The dashboard draws the target and knob as separate outer and inner outlines. Verify both on a matching target before release.
+
+In the offline tester, holding Enter, Escape or OPTION no longer repeats a press. Rotation still repeats. The tester keeps focus on the same action when earlier controls become disabled and restores the dashboard position after camera priority ends.
+
 ## Native implementation gate
 
 The upstream public SDK (`source/native/sdk/bmw_list.h`) documents visibility and focus events, but does not document a directional-controller event or payload. Do not guess an RHMI event ID or intercept global input. The current native app keeps the normal OPTION/action navigation. Validate directional delivery on supported firmware and the actual controller first, then bind left/right only while settings has focus and up/down only while the dashboard has focus, using the existing Park/PDC/context guards. Do not change fuel settings on a tilt event. Ensure one focus owner, skip disabled controls, restore per-category focus, and preserve rotary/push/BACK navigation as a fallback. Test camera/PDC and focus loss before enabling any native shortcut.

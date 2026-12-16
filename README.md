@@ -483,7 +483,7 @@ Confirm the actual nominal tank capacity and measured pump compositions before c
 
 **Try it:** [Interactive offline HTML tester](docs/MEthanol/MEthanol-tester.html) — download and open in a browser. Includes controller simulation, manual/automatic capacity, Drive observation, passenger planning and simulated MTools accents.
 
-**Availability:** Native QNX build, sensor/gear validation and installer integration are pending. Screenshots are PC-rendered previews. MTools accent synchronization, combined M Apps integration and native directional navigation remain release work. See [build and compatibility notes](docs/MEthanol/README.md) and [controller navigation](docs/MEthanol/CONTROLLER-NAVIGATION.md) for the implementation status.
+**Availability:** Native QNX build, sensor/gear validation and installer integration are pending. Screenshots are PC-rendered previews. The development pack includes a standalone MTools map for the focus and selection outlines. Shared-map deployment, combined M Apps integration and native directional navigation remain release work. See [build and compatibility notes](docs/MEthanol/README.md) and [controller navigation](docs/MEthanol/CONTROLLER-NAVIGATION.md) for the implementation status.
 
 ## Supported head units
 

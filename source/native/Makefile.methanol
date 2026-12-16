@@ -1,24 +1,35 @@
 CC ?= cc
+CXX ?= c++
+CXXFLAGS ?= -O2 -std=gnu++98 -Wall -Wextra -Werror
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -pedantic
 SRC = src/methanol_mix.c src/methanol_state.c src/methanol_ui.c
 HDR = src/methanol_mix.h src/methanol_state.h src/methanol_ui.h
-.PHONY: test check clean
+.PHONY: test check check-pack check-tester clean
 check: test
 	python3 tests/test_methanol_resources.py
-TESTS = build-me/test_mix build-me/test_state build-me/test_properties build-me/test_advanced
+check-tester:
+	node tests/test_methanol_tester.js
+check-pack:
+	python3 tests/test_methanol_pack.py
+TESTS = build-me/test_mix build-me/test_state build-me/test_properties build-me/test_advanced build-me/test_plugin
 test: $(TESTS)
 	@set -e; for t in $(TESTS); do ./$$t; done
 build-me/test_mix: tests/test_methanol_mix.c $(SRC) $(HDR)
 	@mkdir -p build-me
-	$(CC) $(CFLAGS) -Isrc $(SRC) $< -lm -o $@
+	$(CC) $(CFLAGS) -UNDEBUG -Isrc $(SRC) $< -lm -o $@
 build-me/test_state: tests/test_methanol_state.c $(SRC) $(HDR)
 	@mkdir -p build-me
-	$(CC) $(CFLAGS) -Isrc $(SRC) $< -lm -o $@
+	$(CC) $(CFLAGS) -UNDEBUG -Isrc $(SRC) $< -lm -o $@
 build-me/test_properties: tests/test_methanol_properties.c $(SRC) $(HDR)
 	@mkdir -p build-me
-	$(CC) $(CFLAGS) -Isrc $(SRC) $< -lm -o $@
+	$(CC) $(CFLAGS) -UNDEBUG -Isrc $(SRC) $< -lm -o $@
 build-me/test_advanced: tests/test_methanol_advanced.c $(SRC) $(HDR)
 	@mkdir -p build-me
-	$(CC) $(CFLAGS) -Isrc $(SRC) $< -lm -o $@
+	$(CC) $(CFLAGS) -UNDEBUG -Isrc $(SRC) $< -lm -o $@
+build-me/%.o: src/%.c $(HDR)
+	@mkdir -p build-me
+	$(CC) $(CFLAGS) -UNDEBUG -Isrc -c $< -o $@
+build-me/test_plugin: tests/test_methanol_plugin.cpp tests/stubs/bmw_list.h src/methanol.cpp src/plugin_factory.h src/dash_models_MEthanol.h $(HDR) $(SRC:src/%.c=build-me/%.o)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -Itests/stubs -Isrc $< $(filter %.o,$^) -lm -o $@
 clean:
 	rm -rf build-me
