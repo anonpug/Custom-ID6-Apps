@@ -24,9 +24,11 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // releasesURL is where the releases' files are: <releasesURL>latest/download/<file> for the latest full release
@@ -242,7 +244,7 @@ func storePack(c *http.Client, base string, info appPack, js, sig []byte, dir st
 		return info.Version, nil // already the current pack
 	}
 	os.RemoveAll(final) // a leftover from an interrupted earlier try of this version
-	if err := os.Rename(tmp, final); err != nil {
+	if err := renamePackFile(tmp, final); err != nil {
 		return "", err
 	}
 	done = true
@@ -288,7 +290,19 @@ func writeFileAtomic(name string, data []byte) error {
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, name)
+	return renamePackFile(tmp, name)
+}
+
+// Windows indexers can briefly hold a newly written pack open. Retry only
+// the same atomic rename, without deleting or replacing the current pack.
+func renamePackFile(from, to string) error {
+	for delay := 20 * time.Millisecond; ; delay *= 2 {
+		err := os.Rename(from, to)
+		if runtime.GOOS != "windows" || !errors.Is(err, fs.ErrPermission) || delay > 160*time.Millisecond {
+			return err
+		}
+		time.Sleep(delay)
+	}
 }
 
 // loadStoredPack is the current downloaded pack, checked again (signature, then every file's hash) so a file
