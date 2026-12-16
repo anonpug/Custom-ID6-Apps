@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 static me_sample sample(double v,uint64_t t){me_sample s={v,t,1};return s;}
-static void start(me_state *s){me_init(s);me_context(s,1,1,1,0,100);}
+static void start(me_state *s){me_init(s);me_context(s,1,1,1,0,100);{me_prefs p=s->prefs;p.capacity=60;assert(me_update_prefs(s,&p));}}
 static void feed(me_state *s,uint64_t t){me_samples(s,t,t,sample(30,t),sample(30,t));}
 int main(void){me_state s;me_prefs p,q;me_view v;me_ui ui;unsigned char d[ME_PREF_BYTES];unsigned k;start(&s);
  assert(me_get(&s,100).phase==ME_WAITING);assert(!me_confirm(&s,1,1,1,100));feed(&s,200);assert(me_get(&s,200).phase==ME_CONFIRM_ETHANOL);
@@ -30,4 +30,11 @@ int main(void){me_state s;me_prefs p,q;me_view v;me_ui ui;unsigned char d[ME_PRE
  assert(!me_confirm(&s,1,1,1,204));feed(&s,205);
  assert(!me_confirm(&s,1,1,1,2705));assert(me_get(&s,2705).phase==ME_WAITING);
  feed(&s,2706);assert(me_confirm(&s,1,1,1,2706));assert(me_get(&s,2706).phase==ME_READY);
+ /* No vehicle-specific tank assumption on first run. */
+ me_init(&s);me_context(&s,1,1,1,0,100);feed(&s,200);
+ assert(s.prefs.capacity==0);v=me_get(&s,200);assert(v.phase==ME_SET_CAPACITY&&v.has_ethanol&&!v.has_level);
+ assert(!me_confirm(&s,1,1,1,200));assert(!me_lock(&s,200));
+ me_render(&s,200,&ui);assert(!strcmp(ui.label[ME_UI_CAPACITY],"NOT SET"));assert(!strcmp(ui.label[ME_UI_FLEX],"--"));
+ assert(me_encode_prefs(&s.prefs,d));assert(me_decode_prefs(d,sizeof d,&q)&&q.capacity==0);
+ p=s.prefs;p.capacity=80;assert(me_update_prefs(&s,&p));assert(me_confirm(&s,1,1,1,200));v=me_get(&s,200);assert(v.phase==ME_READY&&v.remaining==24);
  puts("state, lifecycle, view and preferences tests passed");return 0;}

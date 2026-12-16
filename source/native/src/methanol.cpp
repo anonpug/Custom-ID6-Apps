@@ -38,7 +38,7 @@ const char kPrefs[]="/var/opt/hmi/data/ID5/MEthanol.prefs";
 const DashConfig kDash={"MEthanol","/var/opt/hmi/data/ID5/Plugins/MEthanol/dash-screen-qnx","/var/opt/hmi/data/ID5/Plugins/MEthanol/MEthanol_screen.pak",ME_SCREEN_CONTROL_PORT,ME_SCREEN_STATUS_PORT,ME_SCREEN_SURFACE};
 const unsigned kPreset[]={30,40,50,60,85};
 const unsigned kPages[]={100,520,521,522,523};
-const unsigned kActions=27;
+const unsigned kActions=29;
 static double bound(double v,double lo,double hi){return v<lo?lo:v>hi?hi:v;}
 static int first_number(const char *p){for(;*p;p++)if(*p>='0'&&*p<='9')return atoi(p);return -1;}
 }
@@ -64,7 +64,12 @@ class MEthanol:public bmw::PluginApp {
       else if(a==7||a==8)p.target=bound(p.target+(a==7?-1:1),0,100);
       else if(a==9||a==10)p.flex=bound(p.flex+(a==9?-1:1),p.gas+1,100);
       else if(a==11||a==12)p.gas=bound(p.gas+(a==11?-1:1),0,p.flex-1);
-      else if(a==13||a==14){p.capacity=bound(p.capacity+(a==13?-step:step),1,200);if(p.fill>p.capacity)p.fill=p.capacity;}
+      else if(a==13||a==14||a==27||a==28){
+        const double delta=(a==27||a==28)?(p.units?5.:3.785411784):step;
+        p.capacity=bound(p.capacity+((a==13||a==27)?-delta:delta),0,200);
+        if(p.capacity<1)p.capacity=(a==14||a==28)?1:0;
+        if(p.fill>p.capacity)p.fill=p.capacity;
+      }
       else if(a==15||a==16){me_manual(&s,0,bound((s.manual_remaining_set?s.manual_remaining:0)+(a==15?-step:step),0,p.capacity));return;}
       else if(a==17||a==18){me_manual(&s,1,bound((s.manual_ethanol_set?s.manual_ethanol:0)+(a==17?-1:1),0,100));return;}
       else if(a==19||a==20)p.fill=bound(p.fill+(a==19?-step:step),0,p.capacity);
@@ -75,7 +80,7 @@ class MEthanol:public bmw::PluginApp {
       if(me_update_prefs(&s,&p))save_pending_=true;
     }
     void settingsText(uint64_t now){const me_state &s=native_.state;const me_prefs &p=s.prefs;const double f=p.units?1.:1./3.785411784;const char *u=p.units?"L":"gal";char v[11][96];unsigned budget=3;
-      snprintf(v[0],96,"Target E%.0f",p.target);snprintf(v[1],96,"Flex E%.0f / gas E%.0f",p.flex,p.gas);snprintf(v[2],96,"Tank %.1f %s",p.capacity*f,u);
+      snprintf(v[0],96,"Target E%.0f",p.target);snprintf(v[1],96,"Flex E%.0f / gas E%.0f",p.flex,p.gas);if(p.capacity>0)snprintf(v[2],96,"Tank %.1f %s",p.capacity*f,u);else snprintf(v[2],96,"Tank capacity not set");
       if(s.manual_remaining_set)snprintf(v[3],96,"Manual level %.1f %s",s.manual_remaining*f,u);else snprintf(v[3],96,"Manual level not entered");
       if(s.manual_ethanol_set)snprintf(v[4],96,"Manual ethanol E%.0f",s.manual_ethanol);else snprintf(v[4],96,"Manual ethanol not entered");
       if(p.fill>0)snprintf(v[5],96,"Add %.1f %s",p.fill*f,u);else snprintf(v[5],96,"Fill to estimated capacity");
@@ -116,7 +121,7 @@ public:
 #undef FOCUS
       for(unsigned i=0;i<5;i++){a.m_exec=shows[i];addHandler(kPages[i],11u,a);a.m_exec=focuses[i];addHandler(kPages[i],1u,a);}
 #define ACT(i) &A::execImpl<MEthanol,&MEthanol::action<i> >
-      static const H h[]={ACT(0),ACT(1),ACT(2),ACT(3),ACT(4),ACT(5),ACT(6),ACT(7),ACT(8),ACT(9),ACT(10),ACT(11),ACT(12),ACT(13),ACT(14),ACT(15),ACT(16),ACT(17),ACT(18),ACT(19),ACT(20),ACT(21),ACT(22),ACT(23),ACT(24),ACT(25),ACT(26)};
+      static const H h[]={ACT(0),ACT(1),ACT(2),ACT(3),ACT(4),ACT(5),ACT(6),ACT(7),ACT(8),ACT(9),ACT(10),ACT(11),ACT(12),ACT(13),ACT(14),ACT(15),ACT(16),ACT(17),ACT(18),ACT(19),ACT(20),ACT(21),ACT(22),ACT(23),ACT(24),ACT(25),ACT(26),ACT(27),ACT(28)};
 #undef ACT
       for(unsigned i=0;i<kActions;i++){a.m_exec=h[i];addHandler(1000u+i,a);}
 #define SEL(i) &A::execImpl<MEthanol,&MEthanol::select<i> >

@@ -10,7 +10,7 @@ APP='MEthanol'; BG=(13,16,19,255); PANEL=(26,31,35,255); STROKE=(63,72,79,255); 
 # x, y, width, height, font size, bold, color, alignment
 LABELS=[(85,168,285,94,77,True,WHITE,1),(85,301,285,39,28,True,WHITE,1),(477,130,310,130,84,True,WHITE,1),(464,280,337,35,23,False,MUTED,1),(464,319,337,34,24,False,WHITE,1),(871,138,344,55,49,True,CYAN,2),(871,242,344,55,49,True,WHITE,2),(871,317,344,33,26,True,WHITE,2),(35,438,950,37,22,False,WHITE,0),(750,5,490,37,19,False,MUTED,2)]
 PRESETS=['E30','E40','E50','E60','E85','Custom']
-ACTIONS=['E30','E40','E50','E60','E85','Lock pre-refueling plan','Reset plan / new fueling','Target -1%','Target +1%','Flex fuel -1%','Flex fuel +1%','Gasoline -1%','Gasoline +1%','Tank capacity -','Tank capacity +','Manual remaining fuel -','Manual remaining fuel +','Manual ethanol -1%','Manual ethanol +1%','Fill amount -','Fill amount +','Toggle gallons / liters','Toggle ethanol source','Toggle fuel level source','Confirm measured ethanol (no override)','Confirm pump compositions','Confirm tank and remaining fuel']
+ACTIONS=['E30','E40','E50','E60','E85','Lock pre-refueling plan','Reset plan / new fueling','Target -1%','Target +1%','Flex fuel -1%','Flex fuel +1%','Gasoline -1%','Gasoline +1%','Tank capacity -','Tank capacity +','Manual remaining fuel -','Manual remaining fuel +','Manual ethanol -1%','Manual ethanol +1%','Fill amount -','Fill amount +','Toggle gallons / liters','Toggle ethanol source','Toggle fuel level source','Confirm measured ethanol (no override)','Confirm pump compositions','Confirm tank and remaining fuel','Tank capacity coarse -','Tank capacity coarse +']
 def font(size,bold=False):
     try:
         from system_fonts import FONTS
@@ -40,12 +40,26 @@ def ring(i):
     if i&1:d.rounded_rectangle((1,1,191,46),4,outline=ORANGE,width=2)
     if i&2:d.rounded_rectangle((3,3,189,44),4,outline=CYAN,width=3)
     return im
+def preview():
+    # Static list card: same 549x484 reference geometry as other M apps.
+    im=Image.new('RGB',(549,484),BG[:3]);d=ImageDraw.Draw(im)
+    d.rounded_rectangle((18,18,530,465),radius=12,fill=PANEL[:3],outline=STROKE[:3],width=2)
+    for i,c in enumerate(((0,102,177),(0,59,120),(227,38,25))):
+        x=45+15*i;d.polygon([(x+12,52),(x+25,52),(x+13,82),(x,82)],fill=c)
+    text(d,(100,67),'Ethanol',36,WHITE[:3],'lm',True)
+    for i in range(42):
+        a=math.radians(135+i*270/41);pt=lambda r:(274+r*math.cos(a),250+r*math.sin(a))
+        d.line((pt(111),pt(125)),fill=CYAN[:3] if i<18 else STROKE[:3],width=7)
+    text(d,(274,240),'E%',67,WHITE[:3],bold=True)
+    text(d,(274,378),'FUEL BLEND',30,WHITE[:3],bold=True)
+    text(d,(274,418),'PLAN YOUR MIX',24,MUTED[:3])
+    return im.quantize(colors=16)
 def prop(parent,x,y,w,h,image=False):
     p=ET.SubElement(parent,'properties')
     for k,v in [(20,x),(21,y),(9,w),(10,h)]+([(2,'false'),(3,'true')] if image else []):ET.SubElement(p,'property',id=str(k),value=str(v))
 def gen_xml():
     root=ET.Element('pluginApps');a=ET.SubElement(root,'pluginApp',applicationType='VehicleInformation',applicationWeight='239',text=APP)
-    entry=ET.SubElement(a,'entryButton',id='1',action='10');p=ET.SubElement(entry,'properties');ET.SubElement(p,'property',id='23',value='2')
+    entry=ET.SubElement(a,'entryButton',id='1',action='10',previewModel='950');p=ET.SubElement(entry,'properties');ET.SubElement(p,'property',id='23',value='2')
     acts=ET.SubElement(a,'actions');ET.SubElement(acts,'hmiAction',id='10',target='100')
     for page in range(520,524):ET.SubElement(acts,'hmiAction',id=str(page),target=str(page))
     for i in range(len(ACTIONS)):ET.SubElement(acts,'raAction',id=str(1000+i))
@@ -53,6 +67,8 @@ def gen_xml():
     models=ET.SubElement(a,'models')
     for i in list(range(300,310))+list(range(400,411)):ET.SubElement(models,'raDataModel',id=str(i),modelType='Richtext')
     for i,pic in [(319,55990),(320,56000),(340,55991)]+[(330+i,56100) for i in range(6)]:ET.SubElement(models,'imageIdModel',id=str(i),imageId=str(pic))
+    ET.SubElement(models,'raPreviewModel',id='950',modelType='StatePreview',previewState='196')
+    ET.SubElement(models,'imageIdModel',id='951',imageId='59000')
     states=ET.SubElement(a,'hmiStates');page=ET.SubElement(states,'hmiState',id='100',text=APP);opts=ET.SubElement(page,'optionComponents');ET.SubElement(opts,'button',id='30',action='520',text='Fuel settings and plan')
     comp=ET.SubElement(page,'components');cid=200
     def image(model,box):
@@ -64,7 +80,7 @@ def gen_xml():
         el=ET.SubElement(comp,'label',id=str(cid),model=str(300+i));prop(el,x,y,w,h);cid+=1
     for i in range(6):
         el=ET.SubElement(comp,'button',id=str(260+i),action=str(1000+i if i<5 else 520),selectAction=str(1100+i),imageModel='340');prop(el,36+i*203,374,193,48)
-    groups=[(520,100,'Fuel settings',[(410,[]),(None,[('Blend settings',521),('Tank and volume',522),('Sources and confirmation',523),('Lock pre-refueling plan',1005),('Reset plan / new fueling',1006)])]),(521,520,'Blend settings',[(400,[7,8]),(401,[9,10,11,12])]),(522,520,'Tank and volume',[(402,[13,14]),(403,[15,16]),(405,[19,20]),(406,[21])]),(523,520,'Sources and confirmation',[(404,[17,18]),(407,[22]),(408,[23]),(409,[24,25,26])])]
+    groups=[(520,100,'Fuel settings',[(410,[]),(None,[('Blend settings',521),('Tank and volume',522),('Sources and confirmation',523),('Lock pre-refueling plan',1005),('Reset plan / new fueling',1006)])]),(521,520,'Blend settings',[(400,[7,8]),(401,[9,10,11,12])]),(522,520,'Tank and volume',[(402,[27,28,13,14]),(403,[15,16]),(405,[19,20]),(406,[21])]),(523,520,'Sources and confirmation',[(404,[17,18]),(407,[22]),(408,[23]),(409,[24,25,26])])]
     for page,parent,name,rows in groups:
         node=ET.SubElement(states,'hmiState',id=str(page),parentId=str(parent),text=name);c=ET.SubElement(node,'components')
         for model,actions in rows:
@@ -73,6 +89,8 @@ def gen_xml():
                 if isinstance(act,tuple):title,aid=act
                 else:title,aid=ACTIONS[act],1000+act
                 ET.SubElement(c,'button',id=str(cid),action=str(aid),text=title);cid+=1
+    node=ET.SubElement(states,'hmiState',id='196',text='Preview');c=ET.SubElement(node,'components')
+    el=ET.SubElement(c,'image',id='960',model='951');prop(el,0,0,549,484,image=True)
     ET.indent(root);return ET.tostring(root,encoding='utf-8',xml_declaration=True)
 def generate():
     plugin=NATIVE/'plugin';layouts=NATIVE/'tools'/'layouts';plugin.mkdir(exist_ok=True);layouts.mkdir(exist_ok=True)
@@ -80,7 +98,7 @@ def generate():
     with zipfile.ZipFile(plugin/f'{APP}_ALL_Images.zip','w',zipfile.ZIP_DEFLATED) as z:
         def add(id,im):
             b=io.BytesIO();im.save(b,format='PNG',optimize=True);z.writestr(f'{id}.png',b.getvalue())
-        add(55990,bg());add(55991,Image.new('RGBA',(1,1)));add(56000,gauge(0))
+        add(59000,preview());add(55990,bg());add(55991,Image.new('RGBA',(1,1)));add(56000,gauge(0))
         for i in range(43):add(56001+i,gauge(i))
         for i in range(4):add(56100+i,ring(i))
     ids=sorted(list(range(300,310))+[319,320]+list(range(330,336)))

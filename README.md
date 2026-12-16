@@ -6,7 +6,7 @@ appear in iDrive under **My Vehicle** and run full-screen on the iDrive display.
 
 **Find me here:** https://linktr.ee/CalgonDD
 
-> **Tested cars:** all of these apps have only been tested on an F22 M240i with iDrive version `NBTevo_V20153I`
+> **Tested cars:** the existing released apps have been tested on an F22 M240i with iDrive version `NBTevo_V20153I`
 > and an F22 M235i with `NBTevo_N18092L`. If any app does not work, or the head unit goes black and restarts, open the
 > installer, tick every box under **Pull diagnostics**, zip the folder it saves and attach the zip to a new issue on
 > this repository's [Issues](https://github.com/CalgonDD/Custom-ID6-Apps/issues) page, and I will try to resolve it.
@@ -19,6 +19,7 @@ appear in iDrive under **My Vehicle** and run full-screen on the iDrive display.
 | App | What it does |
 | --- | --- |
 | **MBoost** | Nine live engine gauges (boost, temperatures, ethanol and more), bar or dial style, metric or imperial units and alerts. |
+| **MEthanol** | Fuel blend planner: live MHD+ active ethanol and estimated fuel remaining where supported, target E%, gasoline and flex-fuel quantities, full or partial refueling and manual inputs. Reads only. **Development candidate; not installable yet.** See [MEthanol](#methanol). |
 | **MShift** | Rev bar with a shift light, speed, the current gear and a selectable shift point. |
 | **MHDLive** | MHD map, exhaust and cooling controls on one page, with what the engine reports back. Classic or V2 look. |
 | **MCodes** | Engine fault codes (read and clear), battery voltage and exhaust-flap control. |
@@ -141,6 +142,10 @@ Photos of the apps running on the head unit in the car. Pictures marked *screen 
   <tr>
     <td><img src="docs/screenshots/mhybrid.jpg" alt="MHybrid: the hybrid battery live (preview)" width="400"><br><sub>MHybrid: the hybrid battery live (preview)</sub></td>
     <td><img src="docs/screenshots/mhybrid-detail.jpg" alt="MHybrid: Battery detail (preview)" width="400"><br><sub>MHybrid: Battery detail (preview)</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/methanol.png" alt="MEthanol: ethanol blend and fuel quantities (preview)" width="400"><br><sub>MEthanol: ethanol blend and fuel quantities (preview)</sub></td>
+    <td><img src="docs/screenshots/methanol-settings.png" alt="MEthanol: fuel settings and manual inputs (preview)" width="400"><br><sub>MEthanol: fuel settings and manual inputs (preview)</sub></td>
   </tr>
 </table>
 
@@ -454,6 +459,17 @@ everything, from the cable to buy to seeing the apps under **My Vehicle**.
 The installer checks the head unit's firmware and system files before it changes anything, keeps a backup on the
 car, and can uninstall everything again. Its **Pull diagnostics** button collects read-only reports to help find
 problems.
+
+## MEthanol
+
+**Development candidate — not included in the installer yet.** MEthanol is a read-only ethanol fuel blend planner for NBT Evo ID6, designed to use the same compatibility checks, native controls and full-screen renderer as the other M apps. The previews above use example readings, not data from a car.
+
+- Set your own vehicle's tank capacity; the app does not assume a particular BMW model.
+- Choose a target blend (E30, E40, E50, E60, E85 or custom), full or partial fill, US gallons or liters, and measured pump fuel composition.
+- Live readings depend on supported MHD+ and OBD data. Active ethanol can be an override; confirm measured ethanol before calculating, or enter it manually. The fuel-level reading is an estimate; a manual value is also available.
+- Plan only when parked, confirm inputs, and lock the pre-refueling estimate so it does not change while filling. Never top off after the pump shuts off or use a blend unsupported by the tune and fuel system.
+
+See [MEthanol development and compatibility notes](docs/MEthanol/README.md). Native QNX compilation, vehicle validation and installer/uninstaller integration must pass before a release.
 
 ## Supported head units
 

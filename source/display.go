@@ -76,7 +76,7 @@ func manualPanel(value string) panel {
 // preserving the native menu controls, text sizing, model IDs and actions.
 func scaleLayout(xml []byte, name string, p panel) []byte {
 	xScale, yScale := p.width, p.height
-	if name == "MShift" || name == "MHDLive" || name == "MCodes" || name == "MStrobe" {
+	if name == "MShift" || name == "MHDLive" || name == "MCodes" || name == "MStrobe" || name == "MEthanol" {
 		// Fit the bitmap canvas inside the panel without stretching it.
 		xScale = min(xScale, p.height*1280/480)
 		yScale = min(yScale, p.width*480/1280)

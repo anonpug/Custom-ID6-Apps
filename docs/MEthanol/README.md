@@ -1,14 +1,22 @@
 # MEthanol — native ID6 development candidate
 
-**Not installable yet.** This is a source contribution candidate for the fork of CalgonDD/Custom-ID6-Apps based on main `f13636246799e43c9ec53953ffeb14e5504ccb13`. The portable calculation/state/UI formatting code has passed host tests; the BMW PluginApp, screen pack, target build and installer are not validated. Do not install or flash this package to a car. This contribution is intended only for feature/m-ethanol. GitHub integration writes returned HTTP 403; the patch can be applied from an authenticated local checkout.
+**Not installable yet.** This is a source contribution candidate for the fork of CalgonDD/Custom-ID6-Apps based on main `f13636246799e43c9ec53953ffeb14e5504ccb13`. The portable calculation/state/UI formatting code has passed host tests; the BMW PluginApp, screen pack, target build and installer are not validated. Do not install or flash this package to a car. This contribution is intended only for feature/m-ethanol. Source changes are committed on the fork's feature branch.
 
 ## What is included
 - `source/native/src/methanol_mix.*`: bounded blend calculation, unreachable range, invalid input handling.
-- `methanol_state.*`: independent manual/live input modes, freshness, explicit pump/tank/ethanol confirmation, Park gating, full/partial fills, session-only locked plan and checksummed preferences. Liters internally; US gallons or liters on screen. Capacity default 59.81 L (~15.8 US gal); confirm or edit, not automatic VIN-based detection.
+- `methanol_state.*`: independent manual/live input modes, freshness, explicit pump/tank/ethanol confirmation, Park gating, full/partial fills, session-only locked plan and checksummed preferences. Liters internally; US gallons or liters on screen. Capacity is unset on first launch: each owner must enter and confirm the vehicle's actual tank capacity. No model-specific assumption or automatic VIN-based detection.
 - `methanol_ui.*`: display formatting and stale/unavailable status.
 - `methanol_native.h` and `methanol.cpp`: native candidate using upstream collector, diagnostic worker, backoff, DashCtl, bounded datagram draining, native RHMI controls and deferred settings writes. Full-screen behavior depends on upstream DashCtl and correct vehicle CDS signals. Native compile and lifecycle validation are outstanding.
-- `tools/make_methanol.py`, design XML, image archive: 1280×480 artwork, 5 presets + Custom, controller focus/selected outlines and OPTION settings. Generated XML is the design, not an installable full-screen pack. The generator `--pack` integrates with upstream pack builder, but has not been exercised in the complete checkout.
+- `tools/make_methanol.py`, design XML, image archive: 1280×480 artwork, 5 presets + Custom, controller focus/selected outlines, native list preview and OPTION settings with coarse/fine tank adjustment. Generated XML is the design, not an installable full-screen pack. The generator `--pack` integrates with upstream pack builder, but has not been exercised in the complete checkout.
 - Host tests and design previews; `STARTER-NOTES.md` is historical background, not current implementation status.
+
+## Head-unit and vehicle compatibility
+
+Use the original installer's `source/installer-profiles.json` and exact framework-pair checks in `source/profiles.go`; do not fork the firmware list or accept capture-only or unknown framework pairs. At the current base the list has 26 named entries (25 installable entries and one capture-only entry), not 26 vehicle-tested MEthanol targets.
+
+The shared renderer `screen_layer.h` fits the 1280x480 canvas to the actual iDrive layer without stretching, and the installer `display.go` now uses its aspect-preserving geometry rule for MEthanol's preset buttons. The original installer automatically recognizes 1280x480, 1440x540 and 800x480; additional supported manual panels are determined by its existing size/aspect checks. The native preview card uses the existing 549x484 reference and 379x334 scaled geometry. This does not claim all physical screens have been tested.
+
+Head-unit firmware compatibility is separate from vehicle signal support. No live ethanol or fuel-level capability is assumed: unsupported values stay unavailable, manual inputs are available once the parked state is verified, and no tank capacity is assumed. Confirm that the vehicle can safely use the selected blend. Park/PDC behavior and exact target CDS mapping still require validation across vehicles, and the installer must remain disabled until the native build and lifecycle tests pass.
 
 ## Host checks
 From `source/native`:

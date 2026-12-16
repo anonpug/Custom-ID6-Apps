@@ -3,8 +3,8 @@
 #include <string.h>
 static int range(double v,double lo,double hi){return v>=lo && v<=hi;}
 static int can_edit(const me_state *s){return s->visible && s->focused && s->parked && !s->blocked;}
-void me_defaults(me_prefs *p){memset(p,0,sizeof *p);p->capacity=59.81;p->target=40;p->gas=10;p->flex=75;}
-int me_prefs_valid(const me_prefs *p){return p && range(p->capacity,1,200) && range(p->target,0,100) && range(p->gas,0,100) && range(p->flex,0,100) && p->flex-p->gas>=0.01 && range(p->fill,0,p->capacity) && p->units<=1 && p->ethanol_manual<=1 && p->level_manual<=1;}
+void me_defaults(me_prefs *p){memset(p,0,sizeof *p);p->target=40;p->gas=10;p->flex=75;}
+int me_prefs_valid(const me_prefs *p){return p && (p->capacity==0 || range(p->capacity,1,200)) && range(p->target,0,100) && range(p->gas,0,100) && range(p->flex,0,100) && p->flex-p->gas>=0.01 && range(p->fill,0,p->capacity) && p->units<=1 && p->ethanol_manual<=1 && p->level_manual<=1;}
 void me_init(me_state *s){memset(s,0,sizeof *s);me_defaults(&s->prefs);}
 void me_invalidate_live(me_state *s){s->ethanol.valid=s->level.valid=0;s->last_frame=0;}
 void me_context(me_state *s,unsigned visible,unsigned focused,unsigned parked,unsigned blocked,uint64_t now){
@@ -23,7 +23,7 @@ int me_update_prefs(me_state *s,const me_prefs *p){if(!can_edit(s)||s->locked||!
  s->prefs=*p;return 1;}
 int me_manual(me_state *s,unsigned ethanol,double v){if(!can_edit(s)||s->locked)return 0;
  if(ethanol){if(!s->prefs.ethanol_manual||!range(v,0,100))return 0;s->manual_ethanol=v;s->manual_ethanol_set=1;s->active_confirmed=0;}
- else {if(!s->prefs.level_manual||!range(v,0,s->prefs.capacity))return 0;s->manual_remaining=v;s->manual_remaining_set=1;s->tank_confirmed=0;}return 1;}
+ else {if(!s->prefs.level_manual||s->prefs.capacity==0||!range(v,0,s->prefs.capacity))return 0;s->manual_remaining=v;s->manual_remaining_set=1;s->tank_confirmed=0;}return 1;}
 int me_confirm(me_state *s,unsigned active,unsigned pump,unsigned tank,uint64_t now){
  me_view v;
  if(!can_edit(s)||s->locked)return 0;
@@ -43,9 +43,10 @@ me_view me_get(const me_state *s,uint64_t now){me_view v;me_status st;memset(&v,
  if(!can_edit(s)){v.phase=ME_NOT_PARKED;return v;}
  if(s->locked){v=s->snapshot;v.phase=ME_LOCKED;return v;}
  v.has_ethanol=s->prefs.ethanol_manual?s->manual_ethanol_set:(s->last_frame && now>=s->last_frame && now-s->last_frame<2500 && fresh(s->ethanol,now,s->opened,6500));
- v.has_level=s->prefs.level_manual?s->manual_remaining_set:(s->last_frame && now>=s->last_frame && now-s->last_frame<2500 && fresh(s->level,now,s->opened,3500));
+ v.has_level=s->prefs.capacity>0 && (s->prefs.level_manual?s->manual_remaining_set:(s->last_frame && now>=s->last_frame && now-s->last_frame<2500 && fresh(s->level,now,s->opened,3500)));
  if(v.has_ethanol)v.ethanol=s->prefs.ethanol_manual?s->manual_ethanol:s->ethanol.value;
  if(v.has_level)v.remaining=s->prefs.level_manual?s->manual_remaining:s->level.value*s->prefs.capacity/100.;
+ if(s->prefs.capacity==0){v.phase=ME_SET_CAPACITY;return v;}
  if(!v.has_ethanol||!v.has_level)return v;
  if(!s->active_confirmed){v.phase=ME_CONFIRM_ETHANOL;return v;}
  if(!s->pump_confirmed){v.phase=ME_CONFIRM_PUMP;return v;}

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <pluginApps>
   <pluginApp applicationType="VehicleInformation" applicationWeight="239" text="MEthanol">
-    <entryButton id="1" action="10">
+    <entryButton id="1" action="10" previewModel="950">
       <properties>
         <property id="23" value="2" />
       </properties>
@@ -39,6 +39,8 @@
       <raAction id="1024" />
       <raAction id="1025" />
       <raAction id="1026" />
+      <raAction id="1027" />
+      <raAction id="1028" />
       <raAction id="1100" />
       <raAction id="1101" />
       <raAction id="1102" />
@@ -77,6 +79,8 @@
       <imageIdModel id="333" imageId="56100" />
       <imageIdModel id="334" imageId="56100" />
       <imageIdModel id="335" imageId="56100" />
+      <raPreviewModel id="950" modelType="StatePreview" previewState="196" />
+      <imageIdModel id="951" imageId="59000" />
     </models>
     <hmiStates>
       <hmiState id="100" text="MEthanol">
@@ -319,31 +323,47 @@
       <hmiState id="522" parentId="520" text="Tank and volume">
         <components>
           <label id="402" model="402" />
-          <button id="229" action="1013" text="Tank capacity -" />
-          <button id="230" action="1014" text="Tank capacity +" />
+          <button id="229" action="1027" text="Tank capacity coarse -" />
+          <button id="230" action="1028" text="Tank capacity coarse +" />
+          <button id="231" action="1013" text="Tank capacity -" />
+          <button id="232" action="1014" text="Tank capacity +" />
           <label id="403" model="403" />
-          <button id="231" action="1015" text="Manual remaining fuel -" />
-          <button id="232" action="1016" text="Manual remaining fuel +" />
+          <button id="233" action="1015" text="Manual remaining fuel -" />
+          <button id="234" action="1016" text="Manual remaining fuel +" />
           <label id="405" model="405" />
-          <button id="233" action="1019" text="Fill amount -" />
-          <button id="234" action="1020" text="Fill amount +" />
+          <button id="235" action="1019" text="Fill amount -" />
+          <button id="236" action="1020" text="Fill amount +" />
           <label id="406" model="406" />
-          <button id="235" action="1021" text="Toggle gallons / liters" />
+          <button id="237" action="1021" text="Toggle gallons / liters" />
         </components>
       </hmiState>
       <hmiState id="523" parentId="520" text="Sources and confirmation">
         <components>
           <label id="404" model="404" />
-          <button id="236" action="1017" text="Manual ethanol -1%" />
-          <button id="237" action="1018" text="Manual ethanol +1%" />
+          <button id="238" action="1017" text="Manual ethanol -1%" />
+          <button id="239" action="1018" text="Manual ethanol +1%" />
           <label id="407" model="407" />
-          <button id="238" action="1022" text="Toggle ethanol source" />
+          <button id="240" action="1022" text="Toggle ethanol source" />
           <label id="408" model="408" />
-          <button id="239" action="1023" text="Toggle fuel level source" />
+          <button id="241" action="1023" text="Toggle fuel level source" />
           <label id="409" model="409" />
-          <button id="240" action="1024" text="Confirm measured ethanol (no override)" />
-          <button id="241" action="1025" text="Confirm pump compositions" />
-          <button id="242" action="1026" text="Confirm tank and remaining fuel" />
+          <button id="242" action="1024" text="Confirm measured ethanol (no override)" />
+          <button id="243" action="1025" text="Confirm pump compositions" />
+          <button id="244" action="1026" text="Confirm tank and remaining fuel" />
+        </components>
+      </hmiState>
+      <hmiState id="196" text="Preview">
+        <components>
+          <image id="960" model="951">
+            <properties>
+              <property id="20" value="0" />
+              <property id="21" value="0" />
+              <property id="9" value="549" />
+              <property id="10" value="484" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
         </components>
       </hmiState>
     </hmiStates>
