@@ -48,4 +48,33 @@ compile_host -o build-me/park.o
 compile_host -o build-me/plugin.o '-DME_DRIVE_CDS_PAYLOAD="host-drive"' -DME_ENABLE_CDS_CAPACITY=1
 ```
 
-`go test ./...` passed packkey but stopped at the installer helper because POSIX cc was unavailable. Full upstream native tests require a POSIX toolchain. `bash build-methanol.sh` stopped at the required ME_CONFIG_HEADER guard. The QNX toolchain, private frameworks and reviewed target configuration were unavailable.
+## POSIX follow-up on Windows
+
+The initial Go run lacked a POSIX compiler. A temporary user-local Cygwin installation supplied GCC/G++ 14, Make, Python 3 with Pillow and MinGW-w64 for Go's race detector. The following checks passed from `source/native` with Cygwin on PATH and Node available.
+
+```sh
+make -f Makefile.methanol clean check check-pack CC=gcc CXX=g++
+node tests/test_methanol_tester.js
+sh -n build-methanol.sh
+bash -n build-methanol.sh
+```
+
+For the upstream suite, keep the sibling `android` directory with the source tree. Use a separate test copy with the complete matching release payload under `source/payload` and the app image archives under `source/native/plugin`. This run used upstream v2.0.0 `ID6-App-Files.zip` (SHA-256 `36e6002038478f6491242a59767a1035fec549434ddc9c2118eb6a81236bf097`). Keep these release inputs out of commits.
+
+Run `python tools/test_windows.py --posix-bin C:/path/to/cygwin/bin` from `source` with Windows Python, Pillow, Node and Go available. Run only one native worker suite at a time because test copies share the diagnostic lease. Windows Python handles the transport timing and MShift/MHD pixel comparisons. Cygwin Python runs the parent-sensitive worker tests. Without Arial Narrow Bold, the MShift gear comparison uses the hash-checked M Apps reference layers. Regenerating the original gear artwork still requires the font.
+
+All host groups passed across staged runs. The native Makefile recipe was resumed in sections after setup and test fixes. Overlapping runs caused lease contention. Serial reruns passed all 18 BM3 worker tests, the MStrobe golden comparison (the other 91 tests had passed), and all 16 transport tests. The rebuilt collectors also passed the 40 MHD transport, drive-app and MCodes checks. No reference files or time limits were changed.
+
+The remaining Windows checks passed from `source` with the compiler environment from `tools/test_windows.py`.
+
+```sh
+go test -race -timeout 18m ./...
+go test -count=1 -race -timeout 18m ./...
+go vet ./...
+python -m unittest discover -s tools -p 'test_*.py'
+node tools/test_trust_flow.js
+node tools/test_android_shim.js
+node --check web/app.js
+```
+
+The QNX build stops at the required `ME_CONFIG_HEADER` guard. The reviewed configuration, QNX toolchain, private frameworks and vehicle tests are still required.
