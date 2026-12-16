@@ -8,7 +8,9 @@
   - "hide" takes it down at once with a see-through frame; no "show" for 1 s also takes it down;
   - "quit" ends it with our surface out of the render order and hidden.
 Usage: python -E -s tests/test_mshift_screen.py   (needs build/mshift-screen and plugin/MShift_screen.pak)"""
+import hashlib
 import io
+from functools import lru_cache
 import os
 import socket
 import struct
@@ -43,6 +45,33 @@ def centred(model, width, text, base):
                                else int(text[i - start])) for i in range(width)}
 
 
+@lru_cache(maxsize=1)
+def gear_reference():
+    import make_mshift_art as art
+    try:
+        art.FONTS / "ARIALNB.TTF"
+    except FileNotFoundError:
+        # Arial Narrow Bold is optional on Windows. Use the separately shipped
+        # v2.0.0 M Apps artwork as a fixed reference, never the pack under test.
+        import make_accent_maps
+        data = (NATIVE / "plugin" / "MApps_MShift_screen.pak").read_bytes()
+        if hashlib.sha256(data).hexdigest() != "18e22707815c575c656ab763c131d16750b0e4b70b003e1e07753b1c0819c2c6":
+            raise
+        ids = set(range(art.GEAR_BASE, art.STATUS_SHIFT + 1))
+        pictures = make_accent_maps.pak_images(data, only=ids)
+        result = {}
+        for iid in ids:
+            x, y, _, _, pixels = pictures[iid]
+            box = art.STATUS if iid == art.STATUS_SHIFT else art.GEAR
+            image = Image.new("RGBA", box[2:])
+            dest = image.load()
+            for (dx, dy), rgba in pixels.items():
+                dest[x + dx, y + dy] = rgba
+            result[iid] = image
+        return result
+    return art.gear_pictures()
+
+
 def reference(rpm, kph, target, unit, gear=-1):
     """The page as the iDrive would draw it for these models (sv_models' rules), composed with PIL."""
     app = ET.parse(next(p for p in (NATIVE / "tools" / "layouts" / "MShift.xml", NATIVE / "plugin" / "MShift.xml") if p.exists())).getroot().find("pluginApp")
@@ -65,7 +94,7 @@ def reference(rpm, kph, target, unit, gear=-1):
         models[69], models[74] = ASSETS["kStatusShift"], ASSETS["kStatusNumberNone"]
     sys.path.insert(0, str(NATIVE / "tools"))
     import make_mshift_art   # the full-screen-only pictures (gear readout, SHIFT strip), as the pack has them
-    extra = make_mshift_art.gear_pictures()
+    extra = gear_reference()
     gear_image = (ASSETS["kGearWarn"] if shift else ASSETS["kGearBase"]) + GEAR_INDEX.get(gear, 11)
     models[73] = ASSETS["kLegendKmh"] if unit == 1 else ASSETS["kLegendMph"]
     images = zipfile.ZipFile(NATIVE / "plugin" / "MShift_ALL_Images.zip")

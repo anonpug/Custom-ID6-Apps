@@ -3,6 +3,7 @@ CC ?= cc
 EXE := $(if $(filter Windows_NT,$(OS)),.exe,)
 PYTHON ?= python3
 TRANSPORT_PYTHON ?= $(PYTHON)
+RENDER_PYTHON ?= $(PYTHON)
 # Host GCC 14: legacy UI uses bounded/truncated strings and disjoint member arrays.
 # These diagnostics do not alter the QNX compiler flags or runtime assertions.
 CXXFLAGS ?= -O2 -std=gnu++98 -Wall -Wextra -Werror -Wno-subobject-linkage -Wno-format-truncation -Wno-restrict -fno-rtti -fno-exceptions
@@ -340,7 +341,7 @@ test: test-hmi build/test-cbs build/mstrobe-fast build/test-mstrobe-patterns bui
 	$(PYTHON) -B tests/test_mservice_most.py
 	./build/test-mshift-screen-control
 	$(PYTHON) -B tests/test_upstream_ports.py
-	$(PYTHON) -B tests/test_mshift_screen.py
+	"$(RENDER_PYTHON)" -B tests/test_mshift_screen.py
 	./build/test-mhd-screen-control
 	./build/test-mhd-v2-control
 	./build/test-dash-MTemps
@@ -356,8 +357,8 @@ test: test-hmi build/test-cbs build/mstrobe-fast build/test-mstrobe-patterns bui
 	$(PYTHON) -B tests/test_dash_screen.py
 	$(PYTHON) -B tests/test_mapps_screen.py
 	$(PYTHON) -B tests/test_mapps_options.py
-	$(PYTHON) -B tests/test_mhd_screen.py
-	$(PYTHON) -B tests/test_mhd_v2_screen.py
+	"$(RENDER_PYTHON)" -B tests/test_mhd_screen.py
+	"$(RENDER_PYTHON)" -B tests/test_mhd_v2_screen.py
 	./build/test-most-vehicle
 	./build/test-hmi-deadline
 	./build/test-gateway-selection

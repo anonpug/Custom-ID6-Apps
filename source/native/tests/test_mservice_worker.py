@@ -54,12 +54,17 @@ class FakeHU:
         self.sock.bind(("127.0.0.1", 0))
         self.sock.listen(4)
         self.port = self.sock.getsockname()[1]
-        threading.Thread(target=self.serve, daemon=True).start()
+        self.stopped = threading.Event()
+        self.sock.settimeout(0.1)
+        self.listener = threading.Thread(target=self.serve, daemon=True)
+        self.listener.start()
 
     def serve(self):
-        while True:
+        while not self.stopped.is_set():
             try:
                 conn, _ = self.sock.accept()
+            except socket.timeout:
+                continue
             except OSError:
                 return
             threading.Thread(target=self.session, args=(conn,), daemon=True).start()
@@ -84,14 +89,12 @@ class FakeHU:
                 if ctrl != 1 or body[:2] != bytes([0xF4, 0x63]):
                     continue
                 if self.down:
-                    conn.close()
                     return
                 uds = body[2:]
                 self.requests.append(uds)
                 fault = self.faults.get(len(self.requests))
                 if fault == "down":
                     self.down = True
-                    conn.close()
                     return
                 if fault == "silent":
                     continue
@@ -113,8 +116,15 @@ class FakeHU:
                 reply(bytes([0x71]) + uds[1:4] + b"\x00")
         except (ConnectionError, OSError):
             return
+        finally:
+            conn.close()
 
     def close(self):
+        # Closing a listening socket in another thread can leave Cygwin
+        # spinning in accept(). Let the listener exit before closing it.
+        self.release.set()
+        self.stopped.set()
+        self.listener.join()
         self.sock.close()
 
 

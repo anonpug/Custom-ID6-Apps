@@ -46,8 +46,10 @@ def main():
     # Python sleep can overshoot that enough to invalidate its pacing budget.
     # Keep the same collector binary and 215 ms limit, using Windows Python
     # for this simulator and Cygwin Python for parent-sensitive worker tests.
+    # The MShift and MHD visual references use the Windows Pillow font rasterizer. Cygwin
+    # FreeType renders text differently with the same installed Arial.
     commands = [
-        [str(required["bash.exe"]), "--noprofile", "--norc", "-c", 'export PATH=/usr/bin:/bin; cd "$1" && /usr/bin/python3 --version && make -C native CC=/usr/bin/gcc "CXX=$3" "TRANSPORT_PYTHON=$2" test', "id6-tests", posix_root, transport_python, cxx],
+        [str(required["bash.exe"]), "--noprofile", "--norc", "-c", 'export PATH=/usr/bin:/bin; cd "$1" && /usr/bin/python3 --version && make -C native CC=/usr/bin/gcc "CXX=$3" "TRANSPORT_PYTHON=$2" "RENDER_PYTHON=$2" test', "id6-tests", posix_root, transport_python, cxx],
         ["go", "test", "-race", "./..."],
         ["go", "vet", "./..."],
         [sys.executable, "-m", "unittest", "discover", "-s", "tools", "-p", "test_*.py"],

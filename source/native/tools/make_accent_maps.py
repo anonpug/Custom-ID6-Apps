@@ -79,7 +79,7 @@ def file_name(app, kind):
 
 
 # ---------- pictures ----------
-def pak_images(data):
+def pak_images(data, only=None):
     """{id: (ox, oy, w, h, {(x, y): (r, g, b, a)} straight colour)} - unpremultiplied round-to-nearest like C."""
     words = struct.unpack(f"<{len(data) // 4}I", data)
     assert words[0] == 0x3150534D
@@ -89,6 +89,7 @@ def pak_images(data):
     for _ in range(nimg):
         iid, ox, oy, cw, ch = words[at:at + 5]
         at += 5
+        keep = only is None or iid in only
         px = {}
         for y in range(ch):
             spans = words[at]
@@ -98,14 +99,15 @@ def pak_images(data):
                 skip, cnt = words[at], words[at + 1]
                 at += 2
                 x += skip
-                for k in range(cnt):
+                for k in range(cnt if keep else 0):
                     p = words[at + k]
                     a = p >> 24
                     if a:
                         px[(x + k, y)] = tuple(min(255, (((p >> s) & 255) * 255 + a // 2) // a) for s in (16, 8, 0)) + (a,)
                 x += cnt
                 at += cnt
-        out[iid] = (ox, oy, cw, ch, px)
+        if keep:
+            out[iid] = (ox, oy, cw, ch, px)
     return out
 
 
