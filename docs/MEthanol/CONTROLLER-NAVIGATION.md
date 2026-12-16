@@ -16,7 +16,7 @@ The HTML prototype maps Left/Right to horizontal tilt, Shift+Up/Down to vertical
 
 ## Native implementation gate
 
-The upstream public SDK (`source/native/sdk/bmw_list.h`) documents visibility and focus events, but does not document a directional-controller event or payload. Do not guess an RHMI event ID or intercept global input. The current native app keeps the normal OPTION/action navigation. Validate directional delivery on supported firmware and the actual controller first, then bind left/right only while the settings page has focus and use the existing Park/PDC/context guards. Do not change fuel settings on a tilt event. Ensure one focus owner, skip disabled controls, restore per-category focus, and preserve rotary/push/BACK navigation as a fallback. Test camera/PDC and focus loss before enabling any native shortcut.
+The upstream public SDK (`source/native/sdk/bmw_list.h`) documents visibility and focus events, but does not document a directional-controller event or payload. Do not guess an RHMI event ID or intercept global input. The current native app keeps the normal OPTION/action navigation. Validate directional delivery on supported firmware and the actual controller first, then bind left/right only while settings has focus and up/down only while the dashboard has focus, using the existing Park/PDC/context guards. Do not change fuel settings on a tilt event. Ensure one focus owner, skip disabled controls, restore per-category focus, and preserve rotary/push/BACK navigation as a fallback. Test camera/PDC and focus loss before enabling any native shortcut.
 
 ## Drive observation and passenger preparation
 

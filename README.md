@@ -19,7 +19,7 @@ appear in iDrive under **My Vehicle** and run full-screen on the iDrive display.
 | App | What it does |
 | --- | --- |
 | **MBoost** | Nine live engine gauges (boost, temperatures, ethanol and more), bar or dial style, metric or imperial units and alerts. |
-| **MEthanol** | Ethanol blend planner: live fuel readings where supported, full/partial/minimum fills, achievable blend range, saved fuel profiles and targets, refueling history and post-fill verification. See [MEthanol](#methanol). |
+| **MEthanol** | Ethanol blend planner: live fuel readings, full/partial/minimum fills, Smart Blend, optional tank-capacity estimation, saved profiles and targets, refueling history and post-fill verification. See [MEthanol](#methanol). |
 | **MShift** | Rev bar with a shift light, speed, the current gear and a selectable shift point. |
 | **MHDLive** | MHD map, exhaust and cooling controls on one page, with what the engine reports back. Classic or V2 look. |
 | **MCodes** | Engine fault codes (read and clear), battery voltage and exhaust-flap control. |
@@ -462,19 +462,28 @@ problems.
 
 ## MEthanol
 
-Plan your next ethanol blend directly in iDrive. MEthanol calculates how much gasoline and flex fuel to add based on the fuel already in your tank, your desired ethanol percentage and the measured ethanol content of each fuel.
+Plan your next ethanol blend directly in iDrive. MEthanol brings your current ethanol content, target blend and calculated gasoline/flex-fuel quantities together in one glanceable dashboard, with advanced controls grouped under OPTION.
 
-- **Live fuel data:** MHD+ active ethanol and OBD fuel level on compatible vehicles, with independent manual inputs when readings are unavailable.
-- **Target blends:** E30, E40, E50, E60 and E85 shortcuts, a custom ethanol percentage and three saved targets.
-- **Flexible refueling:** Full, partial or minimum-fill calculations, with a configurable tolerance, achievable blend range and an explicit Smart Blend suggestion for unreachable targets.
-- **Fuel profiles:** Save and recall three pairs of measured gasoline and flex-fuel compositions; reconfirm them at each stop.
-- **Verify and review:** Compare a fresh, stabilized ethanol reading to the predicted blend, review the difference and browse eight recent planned fills. View recent live ethanol samples and estimated tank level.
-- **Refueling plan:** Lock the calculated quantities before filling so the estimate stays fixed throughout the stop.
-- **Native iDrive interface:** Full-screen layout, rotary controller navigation, OPTION settings and saved preferences, using the same display scaling system as the other M apps. The main screen stays focused on the current blend, target and quantities; advanced tools are grouped under OPTION.
+- **Live fuel data:** MHD+ active ethanol and estimated OBD fuel level on compatible vehicles, independent manual inputs, a recent ethanol trend and sensor stabilization indicators.
+- **Smart refueling:** Full, partial or minimum-fill calculations, selectable blend tolerance, achievable ethanol range and an explicit Smart Blend suggestion when the selected target is unreachable.
+- **Tank capacity:** Enter the vehicle's nominal capacity manually or review an optional automatic estimate derived from supported BMW remaining-fuel and OBD percentage readings. Accepting a suggestion is always explicit.
+- **Target and fuel profiles:** Five dashboard shortcuts (E30, E40, E50, E60, E85), Custom directly opens Plan, three saved personal targets and three saved gasoline/flex-fuel composition pairs.
+- **Refueling and verification:** Lock a pre-refueling estimate, review eight recent planned fills and compare a fresh, stabilized ethanol reading against the predicted blend.
+- **Native interface:** Full-screen artwork, rotary controls, saved preferences, gallons or liters and the original project's display scaling approach. Advanced settings stay off the main dashboard.
 
-In OPTION → Vehicle, enter your nominal tank capacity manually or review the optional automatic capacity suggestion when supported. The estimate compares BMW's reported remaining liters with OBD fuel-level percentage; verify it against the vehicle specification before accepting it. Confirm the measured ethanol content of both fuels. MHD+ active ethanol may reflect an override rather than the actual blend, and OBD fuel level is an estimate. Use MEthanol while parked, select only blends supported by your tune and fuel system, and never top off after the pump shuts off. MEthanol is read-only and does not change engine settings.
+### Controller navigation
 
-**Availability:** Native build and vehicle validation pending; not yet included in the installer. The screenshots are PC-rendered previews. [Try the browser simulator](docs/MEthanol/MEthanol-tester.html) (download and open locally). MTools accent-map integration and combined M Apps support are planned, not yet implemented. See [build and compatibility notes](docs/MEthanol/README.md) for development details.
+Rotate to move between presets or menu items, press to select, and use OPTION and BACK for settings. The interactive prototype demonstrates a two-column category/options layout with remembered focus, horizontal tilt to switch columns, tilt up for Live Data and tilt down for Plan. These directional shortcuts require native RHMI event validation before activation.
+
+An optional read-only Drive view is implemented in the development candidate, disabled until the correct forward-gear signal is verified. Fuel-plan changes and confirmation require Park; the independent browser passenger calculator can prepare a draft on a phone without communicating with the vehicle.
+
+### Using MEthanol
+
+Confirm the actual nominal tank capacity and measured pump compositions before calculating. The automatic capacity suggestion is not a direct tank-size reading; check it against the vehicle specification. MHD+ active ethanol may reflect an override, and OBD fuel level is an estimate. Use only blends supported by the tune and fuel system, and stop at the pump's automatic shutoff. MEthanol does not change engine settings.
+
+**Try it:** [Interactive offline HTML tester](docs/MEthanol/MEthanol-tester.html) — download and open in a browser. Includes controller simulation, manual/automatic capacity, Drive observation, passenger planning and simulated MTools accents.
+
+**Availability:** Native QNX build, sensor/gear validation and installer integration are pending. Screenshots are PC-rendered previews. MTools accent synchronization, combined M Apps integration and native directional navigation remain release work. See [build and compatibility notes](docs/MEthanol/README.md) and [controller navigation](docs/MEthanol/CONTROLLER-NAVIGATION.md) for the implementation status.
 
 ## Supported head units
 
