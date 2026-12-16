@@ -5,7 +5,7 @@ HDR = src/methanol_mix.h src/methanol_state.h src/methanol_ui.h
 .PHONY: test check clean
 check: test
 	python3 tests/test_methanol_resources.py
-TESTS = build-me/test_mix build-me/test_state build-me/test_properties
+TESTS = build-me/test_mix build-me/test_state build-me/test_properties build-me/test_advanced
 test: $(TESTS)
 	@set -e; for t in $(TESTS); do ./$$t; done
 build-me/test_mix: tests/test_methanol_mix.c $(SRC) $(HDR)
@@ -15,6 +15,9 @@ build-me/test_state: tests/test_methanol_state.c $(SRC) $(HDR)
 	@mkdir -p build-me
 	$(CC) $(CFLAGS) -Isrc $(SRC) $< -lm -o $@
 build-me/test_properties: tests/test_methanol_properties.c $(SRC) $(HDR)
+	@mkdir -p build-me
+	$(CC) $(CFLAGS) -Isrc $(SRC) $< -lm -o $@
+build-me/test_advanced: tests/test_methanol_advanced.c $(SRC) $(HDR)
 	@mkdir -p build-me
 	$(CC) $(CFLAGS) -Isrc $(SRC) $< -lm -o $@
 clean:

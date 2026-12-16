@@ -1,0 +1,32 @@
+#include "methanol_ui.h"
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+static int near(double a,double b){return fabs(a-b)<1e-6;}
+static me_sample sample(double v,uint64_t t){me_sample s={v,t,1};return s;}
+static void feed(me_state *s,uint64_t t,double e){me_samples(s,t,t,sample(e,t),sample(30,t));}
+static void init(me_state *s){me_prefs p;me_init(s);me_context(s,1,1,1,0,100);p=s->prefs;p.capacity=60;assert(me_update_prefs(s,&p));feed(s,200,30);assert(me_confirm(s,1,1,1,200));}
+static void legacy(unsigned char d[ME_PREF_V1_BYTES]){unsigned i;uint32_t h=2166136261u;memset(d,0,ME_PREF_V1_BYTES);memcpy(d,"MEP1",4);d[4]=0x60;d[5]=0xea;d[8]=0x40;d[9]=0x9c;d[12]=0x10;d[13]=0x27;d[16]=0xf8;d[17]=0x24;d[18]=1;for(i=0;i<32;i++){h^=d[i];h*=16777619u;}for(i=0;i<4;i++)d[32+i]=(unsigned char)(h>>(8*i));}
+int main(void){
+ me_input in={60,20,30,40,10,80,60},plan;me_result r;me_state s;me_prefs p,q;me_view v;me_ui ui;unsigned char bytes[ME_PREF_BYTES],old[ME_PREF_V1_BYTES];unsigned i;
+ assert(me_minimum(&in,0,&plan,&r)==ME_OK&&near(r.flex,5)&&near(r.gas,0));
+ assert(me_minimum(&in,2,&plan,&r)==ME_OK&&near(plan.target_pct,38)&&near(r.flex,160./42));
+ in.target_pct=20;assert(me_minimum(&in,0,&plan,&r)==ME_OK&&near(r.gas,20)&&near(r.flex,0));
+ in.target_pct=30;assert(me_minimum(&in,0,&plan,&r)==ME_ALREADY&&r.gas==0&&r.flex==0);
+ in.target_pct=80;assert(me_minimum(&in,0,&plan,&r)==ME_UNREACHABLE&&near(r.min_pct,50./3)&&near(r.max_pct,190./3));
+ in.target_pct=65;assert(me_within(&in,2,&plan,&r)==ME_OK&&near(plan.target_pct,190./3));assert(me_within(&in,1,&plan,&r)==ME_UNREACHABLE);
+ in.remaining=0;assert(me_minimum(&in,0,&plan,&r)==ME_NEED_AMOUNT);in.remaining=60;assert(me_minimum(&in,0,&plan,&r)==ME_NO_ROOM);in.current_pct=NAN;assert(me_minimum(&in,0,&plan,&r)==ME_INVALID);
+ init(&s);p=s.prefs;p.minimum=1;p.tolerance=2;assert(me_update_prefs(&s,&p));v=me_get(&s,200);assert(v.phase==ME_READY&&near(v.input.target_pct,38));me_render(&s,200,&ui);assert(strstr(ui.label[ME_UI_STATUS],"Minimum fill"));
+ p=s.prefs;p.target=30;assert(me_update_prefs(&s,&p));assert(me_get(&s,200).phase==ME_ALREADY_IN_BAND);me_render(&s,200,&ui);assert(!strcmp(ui.label[ME_UI_FLEX],"0.0 gal"));
+ p=s.prefs;p.minimum=0;p.tolerance=0;p.target=100;assert(me_update_prefs(&s,&p));assert(me_smart_target(&s,200));assert(s.prefs.target==61&&me_get(&s,200).phase==ME_READY);
+ assert(me_profile(&s,0,1));assert(me_saved_target(&s,0,1));p=s.prefs;p.flex=70;p.target=40;assert(me_update_prefs(&s,&p));assert(me_profile(&s,0,0));assert(!s.pump_confirmed&&s.prefs.flex==75);assert(me_saved_target(&s,0,0)&&s.prefs.target==61);assert(!me_profile(&s,1,0));assert(!me_saved_target(&s,3,1));
+ p=s.prefs;p.target=40;assert(me_update_prefs(&s,&p));assert(me_confirm(&s,1,1,1,200));assert(me_lock(&s,200));assert(s.prefs.history_count==1&&s.prefs.history[0].status==ME_FILL_PLANNED);assert(!me_lock(&s,200));
+ assert(me_begin_verify(&s,300));assert(!me_verify_fill(&s,300));feed(&s,500,39.8);assert(me_confirm(&s,1,0,0,500));assert(!me_verify_fill(&s,500));feed(&s,5500,40);feed(&s,10500,40.1);assert(me_stable(&s,10500));assert(me_verify_fill(&s,10500));assert(s.prefs.history[0].status==ME_FILL_VERIFIED&&s.prefs.history[0].measured_mp==40100);assert(!me_verify_fill(&s,10500));
+ assert(me_encode_prefs(&s.prefs,bytes));assert(me_decode_prefs(bytes,sizeof bytes,&q));assert(q.history_count==1&&q.history[0].measured_mp==40100&&q.profile_mask==1&&q.saved_mask==1);
+ legacy(old);assert(me_decode_prefs(old,sizeof old,&q));assert(near(q.capacity,60)&&near(q.target,40)&&near(q.gas,10)&&near(q.flex,75)&&q.history_count==0);
+ for(i=0;i<ME_HISTORY_COUNT+3;i++){assert(me_reset(&s,11000+i*100));feed(&s,11001+i*100,30);assert(me_confirm(&s,1,1,1,11001+i*100));assert(me_lock(&s,11001+i*100));}
+ assert(s.prefs.history_count==ME_HISTORY_COUNT);for(i=1;i<ME_HISTORY_COUNT;i++)assert(s.prefs.history[i].status==ME_FILL_UNVERIFIED);assert(me_discard_fill(&s));assert(!s.locked);
+ init(&s);assert(me_lock(&s,200));assert(me_begin_verify(&s,300));feed(&s,500,38);feed(&s,5500,40);feed(&s,10500,41);assert(!me_stable(&s,10500));feed(&s,15500,41);feed(&s,20500,41);assert(me_stable(&s,20500));assert(!me_stable(&s,23000));me_context(&s,1,1,0,0,23001);assert(!s.verifying&&!s.trend_count);
+ puts("advanced planner, profiles, history, verification and migration tests passed");return 0;
+}

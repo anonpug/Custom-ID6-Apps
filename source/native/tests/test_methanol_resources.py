@@ -7,8 +7,8 @@ class Resources(unittest.TestCase):
  def test_layout(self):
   app=ET.parse(N/'tools/layouts/MEthanol.xml').getroot().find('pluginApp')
   acts={int(x.get('id')) for x in app.find('actions')};models={int(x.get('id')) for x in app.find('models')};pages={int(x.get('id')) for x in app.find('hmiStates')}
-  self.assertEqual(len(acts),len(app.find('actions')));self.assertEqual(len(models),len(app.find('models')));self.assertEqual(pages,{100,196,520,521,522,523})
-  self.assertTrue(set(range(1000,1029))<=acts);self.assertTrue(set(range(1100,1106))<=acts)
+  self.assertEqual(len(acts),len(app.find('actions')));self.assertEqual(len(models),len(app.find('models')));self.assertEqual(pages,{100,196,*range(520,530)})
+  self.assertTrue(set(range(1000,1052))<=acts);self.assertTrue(set(range(1100,1106))<=acts)
   for e in app.iter():
    for attr,pool in [('action',acts),('selectAction',acts),('model',models),('imageModel',models),('target',pages),('parentId',pages),('previewModel',models),('previewState',pages)]:
     if e.get(attr):self.assertIn(int(e.get(attr)),pool)
@@ -25,7 +25,16 @@ class Resources(unittest.TestCase):
    for i in range(56100,56104):self.assertEqual(Image.open(io.BytesIO(z.read(f'{i}.png'))).size,(193,48))
    self.assertEqual(Image.open(io.BytesIO(z.read('55990.png'))).size,(1280,480))
    self.assertEqual(Image.open(io.BytesIO(z.read('59000.png'))).size,(549,484))
+   self.assertEqual(Image.open(io.BytesIO(z.read('58000.png'))).size,(1040,212))
+   for i in range(58010,58032):self.assertEqual(Image.open(io.BytesIO(z.read(f'{i}.png'))).size,(55,176))
+   chart=app.find("hmiStates/hmiState[@id='528']/components")
+   self.assertEqual({int(x.get('model')) for x in chart.findall('image')},{449,*range(450,462)})
    preview=app.find("hmiStates/hmiState[@id='196']/components/image")
    props={x.get('id'):x.get('value') for x in preview.iter('property')}
    self.assertEqual((props['9'],props['10']),('549','484'))
+  # Native actions, pages and layout must agree; every new action is reachable.
+  native=(N/'src/methanol.cpp').read_text()
+  self.assertEqual(set(map(int,re.findall(r'ACT\((\d+)\)',native))),set(range(52)))
+  self.assertEqual({int(x.get('action')) for x in app.iter('button') if 1000<=int(x.get('action'))<1100},set(range(1000,1052)))
+  self.assertEqual((N/'plugin/MEthanol.xml').read_bytes(),(N/'tools/layouts/MEthanol.xml').read_bytes())
 if __name__=='__main__':unittest.main()

@@ -12,6 +12,12 @@
       <hmiAction id="521" target="521" />
       <hmiAction id="522" target="522" />
       <hmiAction id="523" target="523" />
+      <hmiAction id="524" target="524" />
+      <hmiAction id="525" target="525" />
+      <hmiAction id="526" target="526" />
+      <hmiAction id="527" target="527" />
+      <hmiAction id="528" target="528" />
+      <hmiAction id="529" target="529" />
       <raAction id="1000" />
       <raAction id="1001" />
       <raAction id="1002" />
@@ -41,6 +47,29 @@
       <raAction id="1026" />
       <raAction id="1027" />
       <raAction id="1028" />
+      <raAction id="1029" />
+      <raAction id="1030" />
+      <raAction id="1031" />
+      <raAction id="1032" />
+      <raAction id="1033" />
+      <raAction id="1034" />
+      <raAction id="1035" />
+      <raAction id="1036" />
+      <raAction id="1037" />
+      <raAction id="1038" />
+      <raAction id="1039" />
+      <raAction id="1040" />
+      <raAction id="1041" />
+      <raAction id="1042" />
+      <raAction id="1043" />
+      <raAction id="1044" />
+      <raAction id="1045" />
+      <raAction id="1046" />
+      <raAction id="1047" />
+      <raAction id="1048" />
+      <raAction id="1049" />
+      <raAction id="1050" />
+      <raAction id="1051" />
       <raAction id="1100" />
       <raAction id="1101" />
       <raAction id="1102" />
@@ -70,6 +99,23 @@
       <raDataModel id="408" modelType="Richtext" />
       <raDataModel id="409" modelType="Richtext" />
       <raDataModel id="410" modelType="Richtext" />
+      <raDataModel id="411" modelType="Richtext" />
+      <raDataModel id="412" modelType="Richtext" />
+      <raDataModel id="413" modelType="Richtext" />
+      <raDataModel id="414" modelType="Richtext" />
+      <raDataModel id="415" modelType="Richtext" />
+      <raDataModel id="416" modelType="Richtext" />
+      <raDataModel id="417" modelType="Richtext" />
+      <raDataModel id="418" modelType="Richtext" />
+      <raDataModel id="419" modelType="Richtext" />
+      <raDataModel id="420" modelType="Richtext" />
+      <raDataModel id="421" modelType="Richtext" />
+      <raDataModel id="422" modelType="Richtext" />
+      <raDataModel id="423" modelType="Richtext" />
+      <raDataModel id="424" modelType="Richtext" />
+      <raDataModel id="425" modelType="Richtext" />
+      <raDataModel id="426" modelType="Richtext" />
+      <raDataModel id="427" modelType="Richtext" />
       <imageIdModel id="319" imageId="55990" />
       <imageIdModel id="320" imageId="56000" />
       <imageIdModel id="340" imageId="55991" />
@@ -81,6 +127,19 @@
       <imageIdModel id="335" imageId="56100" />
       <raPreviewModel id="950" modelType="StatePreview" previewState="196" />
       <imageIdModel id="951" imageId="59000" />
+      <imageIdModel id="449" imageId="58000" />
+      <imageIdModel id="450" imageId="58010" />
+      <imageIdModel id="451" imageId="58010" />
+      <imageIdModel id="452" imageId="58010" />
+      <imageIdModel id="453" imageId="58010" />
+      <imageIdModel id="454" imageId="58010" />
+      <imageIdModel id="455" imageId="58010" />
+      <imageIdModel id="456" imageId="58010" />
+      <imageIdModel id="457" imageId="58010" />
+      <imageIdModel id="458" imageId="58010" />
+      <imageIdModel id="459" imageId="58010" />
+      <imageIdModel id="460" imageId="58010" />
+      <imageIdModel id="461" imageId="58010" />
     </models>
     <hmiStates>
       <hmiState id="100" text="MEthanol">
@@ -298,58 +357,273 @@
           </button>
         </components>
       </hmiState>
-      <hmiState id="520" parentId="100" text="Fuel settings">
+      <hmiState id="520" parentId="100" text="Fuel planner">
         <components>
           <label id="410" model="410" />
-          <button id="218" action="521" text="Blend settings" />
-          <button id="219" action="522" text="Tank and volume" />
-          <button id="220" action="523" text="Sources and confirmation" />
-          <button id="221" action="1005" text="Lock pre-refueling plan" />
-          <button id="222" action="1006" text="Reset plan / new fueling" />
+          <button id="218" action="521" text="Plan" />
+          <button id="219" action="524" text="Fuel profiles" />
+          <button id="220" action="522" text="Vehicle and units" />
+          <button id="221" action="523" text="Sources and confirmation" />
+          <button id="222" action="525" text="Saved targets" />
+          <button id="223" action="526" text="Verify fill" />
+          <button id="224" action="527" text="Refueling history" />
+          <button id="225" action="528" text="Live data" />
         </components>
       </hmiState>
-      <hmiState id="521" parentId="520" text="Blend settings">
+      <hmiState id="521" parentId="520" text="Plan">
         <components>
+          <label id="405" model="405" />
+          <button id="226" action="1029" text="Full tank" />
+          <button id="227" action="1030" text="Partial fill" />
+          <button id="228" action="1031" text="Minimum fill" />
+          <button id="229" action="1019" text="Fill amount -" />
+          <button id="230" action="1020" text="Fill amount +" />
           <label id="400" model="400" />
-          <button id="223" action="1007" text="Target -1%" />
-          <button id="224" action="1008" text="Target +1%" />
-          <label id="401" model="401" />
-          <button id="225" action="1009" text="Flex fuel -1%" />
-          <button id="226" action="1010" text="Flex fuel +1%" />
-          <button id="227" action="1011" text="Gasoline -1%" />
-          <button id="228" action="1012" text="Gasoline +1%" />
+          <button id="231" action="1007" text="Target -1%" />
+          <button id="232" action="1008" text="Target +1%" />
+          <label id="411" model="411" />
+          <button id="233" action="1032" text="Tolerance -1 pp" />
+          <button id="234" action="1033" text="Tolerance +1 pp" />
+          <label id="412" model="412" />
+          <button id="235" action="1034" text="Use nearest achievable target" />
+          <button id="236" action="1005" text="Lock pre-refueling plan" />
+          <button id="237" action="1006" text="Reset plan / new fueling" />
         </components>
       </hmiState>
-      <hmiState id="522" parentId="520" text="Tank and volume">
+      <hmiState id="522" parentId="520" text="Vehicle and units">
         <components>
           <label id="402" model="402" />
-          <button id="229" action="1027" text="Tank capacity coarse -" />
-          <button id="230" action="1028" text="Tank capacity coarse +" />
-          <button id="231" action="1013" text="Tank capacity -" />
-          <button id="232" action="1014" text="Tank capacity +" />
-          <label id="403" model="403" />
-          <button id="233" action="1015" text="Manual remaining fuel -" />
-          <button id="234" action="1016" text="Manual remaining fuel +" />
-          <label id="405" model="405" />
-          <button id="235" action="1019" text="Fill amount -" />
-          <button id="236" action="1020" text="Fill amount +" />
+          <button id="238" action="1027" text="Tank capacity coarse -" />
+          <button id="239" action="1028" text="Tank capacity coarse +" />
+          <button id="240" action="1013" text="Tank capacity -" />
+          <button id="241" action="1014" text="Tank capacity +" />
           <label id="406" model="406" />
-          <button id="237" action="1021" text="Toggle gallons / liters" />
+          <button id="242" action="1021" text="Toggle gallons / liters" />
+          <label id="427" model="427" />
         </components>
       </hmiState>
       <hmiState id="523" parentId="520" text="Sources and confirmation">
         <components>
-          <label id="404" model="404" />
-          <button id="238" action="1017" text="Manual ethanol -1%" />
-          <button id="239" action="1018" text="Manual ethanol +1%" />
           <label id="407" model="407" />
-          <button id="240" action="1022" text="Toggle ethanol source" />
+          <button id="243" action="1022" text="Toggle ethanol source" />
+          <label id="404" model="404" />
+          <button id="244" action="1017" text="Manual ethanol -1%" />
+          <button id="245" action="1018" text="Manual ethanol +1%" />
           <label id="408" model="408" />
-          <button id="241" action="1023" text="Toggle fuel level source" />
+          <button id="246" action="1023" text="Toggle fuel level source" />
+          <label id="403" model="403" />
+          <button id="247" action="1015" text="Manual remaining fuel -" />
+          <button id="248" action="1016" text="Manual remaining fuel +" />
           <label id="409" model="409" />
-          <button id="242" action="1024" text="Confirm measured ethanol (no override)" />
-          <button id="243" action="1025" text="Confirm pump compositions" />
-          <button id="244" action="1026" text="Confirm tank and remaining fuel" />
+          <button id="249" action="1024" text="Confirm measured ethanol (no override)" />
+          <button id="250" action="1025" text="Confirm pump compositions" />
+          <button id="251" action="1026" text="Confirm tank and remaining fuel" />
+        </components>
+      </hmiState>
+      <hmiState id="524" parentId="520" text="Fuel profiles">
+        <components>
+          <label id="401" model="401" />
+          <button id="252" action="1009" text="Flex fuel -1%" />
+          <button id="253" action="1010" text="Flex fuel +1%" />
+          <button id="254" action="1011" text="Gasoline -1%" />
+          <button id="255" action="1012" text="Gasoline +1%" />
+          <label id="413" model="413" />
+          <button id="256" action="1035" text="Load fuel profile 1" />
+          <button id="257" action="1036" text="Save fuel profile 1" />
+          <label id="414" model="414" />
+          <button id="258" action="1037" text="Load fuel profile 2" />
+          <button id="259" action="1038" text="Save fuel profile 2" />
+          <label id="415" model="415" />
+          <button id="260" action="1039" text="Load fuel profile 3" />
+          <button id="261" action="1040" text="Save fuel profile 3" />
+        </components>
+      </hmiState>
+      <hmiState id="525" parentId="520" text="Saved targets">
+        <components>
+          <label id="416" model="416" />
+          <button id="262" action="1041" text="Load target 1" />
+          <button id="263" action="1042" text="Save target 1" />
+          <label id="417" model="417" />
+          <button id="264" action="1043" text="Load target 2" />
+          <button id="265" action="1044" text="Save target 2" />
+          <label id="418" model="418" />
+          <button id="266" action="1045" text="Load target 3" />
+          <button id="267" action="1046" text="Save target 3" />
+        </components>
+      </hmiState>
+      <hmiState id="526" parentId="520" text="Verify fill">
+        <components>
+          <label id="419" model="419" />
+          <label id="420" model="420" />
+          <label id="421" model="421" />
+          <button id="268" action="1047" text="Start post-fill verification" />
+          <button id="269" action="1024" text="Confirm measured ethanol (no override)" />
+          <button id="270" action="1048" text="Save verified reading" />
+          <button id="271" action="1049" text="Mark fill unverified" />
+        </components>
+      </hmiState>
+      <hmiState id="527" parentId="520" text="Refueling history">
+        <components>
+          <label id="422" model="422" />
+          <label id="423" model="423" />
+          <label id="424" model="424" />
+          <button id="272" action="1050" text="Previous fill" />
+          <button id="273" action="1051" text="Next fill" />
+        </components>
+      </hmiState>
+      <hmiState id="529" parentId="520" text="Appearance (reserved)">
+        <components>
+          <button id="274" action="520" text="Back to planner" />
+        </components>
+      </hmiState>
+      <hmiState id="528" parentId="520" text="Live data">
+        <components>
+          <image id="970" model="449">
+            <properties>
+              <property id="20" value="120" />
+              <property id="21" value="90" />
+              <property id="9" value="1040" />
+              <property id="10" value="212" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <image id="971" model="450">
+            <properties>
+              <property id="20" value="190" />
+              <property id="21" value="108" />
+              <property id="9" value="55" />
+              <property id="10" value="176" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <image id="972" model="451">
+            <properties>
+              <property id="20" value="267" />
+              <property id="21" value="108" />
+              <property id="9" value="55" />
+              <property id="10" value="176" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <image id="973" model="452">
+            <properties>
+              <property id="20" value="344" />
+              <property id="21" value="108" />
+              <property id="9" value="55" />
+              <property id="10" value="176" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <image id="974" model="453">
+            <properties>
+              <property id="20" value="421" />
+              <property id="21" value="108" />
+              <property id="9" value="55" />
+              <property id="10" value="176" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <image id="975" model="454">
+            <properties>
+              <property id="20" value="498" />
+              <property id="21" value="108" />
+              <property id="9" value="55" />
+              <property id="10" value="176" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <image id="976" model="455">
+            <properties>
+              <property id="20" value="575" />
+              <property id="21" value="108" />
+              <property id="9" value="55" />
+              <property id="10" value="176" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <image id="977" model="456">
+            <properties>
+              <property id="20" value="652" />
+              <property id="21" value="108" />
+              <property id="9" value="55" />
+              <property id="10" value="176" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <image id="978" model="457">
+            <properties>
+              <property id="20" value="729" />
+              <property id="21" value="108" />
+              <property id="9" value="55" />
+              <property id="10" value="176" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <image id="979" model="458">
+            <properties>
+              <property id="20" value="806" />
+              <property id="21" value="108" />
+              <property id="9" value="55" />
+              <property id="10" value="176" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <image id="980" model="459">
+            <properties>
+              <property id="20" value="883" />
+              <property id="21" value="108" />
+              <property id="9" value="55" />
+              <property id="10" value="176" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <image id="981" model="460">
+            <properties>
+              <property id="20" value="960" />
+              <property id="21" value="108" />
+              <property id="9" value="55" />
+              <property id="10" value="176" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <image id="982" model="461">
+            <properties>
+              <property id="20" value="1037" />
+              <property id="21" value="108" />
+              <property id="9" value="55" />
+              <property id="10" value="176" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <label id="425" model="425">
+            <properties>
+              <property id="20" value="120" />
+              <property id="21" value="315" />
+              <property id="9" value="1040" />
+              <property id="10" value="38" />
+            </properties>
+          </label>
+          <label id="426" model="426">
+            <properties>
+              <property id="20" value="120" />
+              <property id="21" value="360" />
+              <property id="9" value="1040" />
+              <property id="10" value="38" />
+            </properties>
+          </label>
         </components>
       </hmiState>
       <hmiState id="196" text="Preview">

@@ -37,7 +37,7 @@ public:
     bool init(){
         if(fd_>=0)return true;
         unsigned char data[ME_PREF_BYTES]; FILE *f=fopen(prefs_path_,"rb");
-        if(f){bool ok=fread(data,1,sizeof data,f)==sizeof data&&fgetc(f)==EOF&&!ferror(f);fclose(f);if(ok&&me_decode_prefs(data,sizeof data,&state.prefs)){memcpy(saved_,data,sizeof data);saved_valid_=true;}}
+        if(f){const size_t n=fread(data,1,sizeof data,f);bool ok=fgetc(f)==EOF&&!ferror(f);fclose(f);if(ok&&me_decode_prefs(data,static_cast<unsigned>(n),&state.prefs)&&n==sizeof data){memcpy(saved_,data,sizeof data);saved_valid_=true;}}
         if(port_==0||port_==BD_UDP_PORT||port_>65535)return false;
         fd_=socket(AF_INET,SOCK_DGRAM,0);if(fd_<0)return false;
         struct sockaddr_in a;memset(&a,0,sizeof a);a.sin_family=AF_INET;a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);a.sin_port=htons(static_cast<unsigned short>(port_));
