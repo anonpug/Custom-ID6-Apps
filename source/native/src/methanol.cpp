@@ -43,21 +43,31 @@ static double bound(double v,double lo,double hi){return v<lo?lo:v>hi?hi:v;}
 static int first_number(const char *p){for(;*p;p++)if(*p>='0'&&*p<='9')return atoi(p);return -1;}
 }
 class MEthanol:public bmw::PluginApp {
-    MEthanolNative native_;DashCtl dash_;unsigned generation_,visible_,focused_;bool park_,pdc_,registered_,scheduled_,save_pending_,save_failed_;uint64_t settle_,quiet_;unsigned pending_[16],pending_count_,knob_,history_;char shown_[kSettingsCount][96];unsigned chart_shown_[12];
+    MEthanolNative native_;DashCtl dash_;unsigned generation_,visible_,focused_;bool park_,drive_,pdc_,registered_,scheduled_,save_pending_,save_failed_;uint64_t settle_,quiet_;unsigned pending_[16],pending_count_,knob_,history_;char shown_[kSettingsCount][96];unsigned chart_shown_[12];
     bool main()const{return (visible_&1u)!=0;}
     bool settings()const{return (visible_&~1u)!=0;}
     bool active()const{return (visible_&focused_)!=0;}
     bool editable()const{return active()&&park_&&!pdc_;}
-    void context(){native_.context(visible_!=0,active(),park_,pdc_,bd_mono_ms());}
+    // Forward-gear observation only on the dashboard or Live Data page (state 528).
+    void context(){const bool view=drive_&&((visible_&focused_)&(1u|(1u<<9)));native_.context(visible_!=0,active(),park_,view,pdc_,bd_mono_ms());}
     void schedule(){if(scheduled_)return;scheduled_=true;bmw::Parcel d;d.writeUInt32(kPoll);d.writeUInt32(generation_);post(bmw::Message(kDataUpdate,d),100u);}
     void invalidate(){pending_count_=0;context();}
     template<unsigned I>bool show(const bmw::Parcel&e){bool b;if(!PAGE_BOOL(e,b))return true;unsigned bit=1u<<I;if(b){visible_|=bit;}else{visible_&=~bit;focused_&=~bit;pending_count_=0;}if(I==0){if(b)dash_.pageShown();else dash_.pageHidden();}dash_.settings(settings());settle_=bd_mono_ms()+1500u;context();schedule();return true;}
     template<unsigned I>bool focus(const bmw::Parcel&e){bool b;if(!PAGE_BOOL(e,b))return true;unsigned bit=1u<<I;if(b)focused_|=bit;else{focused_&=~bit;pending_count_=0;}if(I==0)dash_.focus(b);if(b)settle_=bd_mono_ms()+1500u;context();schedule();return true;}
     template<unsigned A>bool action(const bmw::Parcel&){if(editable()&&pending_count_<16u){pending_[pending_count_++]=A;quiet_=bd_mono_ms()+400u;schedule();}return true;}
     template<unsigned I>bool select(const bmw::Parcel&){knob_=I;schedule();return true;}
-    bool onGear(const bmw::BasicString<unsigned short>&v){char t[160];dash_narrow(v,t,sizeof t);dash_.onGear(t);const bool p=strcmp(t,ME_PARK_CDS_PAYLOAD)==0;if(p!=park_){park_=p;invalidate();schedule();}return true;}
+    bool onGear(const bmw::BasicString<unsigned short>&v){char t[160];dash_narrow(v,t,sizeof t);dash_.onGear(t);const bool p=strcmp(t,ME_PARK_CDS_PAYLOAD)==0;
+      bool drive=false;
+#ifdef ME_DRIVE_CDS_PAYLOAD
+      // Maintainer-reviewed exact forward-gear payload; default is disabled.
+      drive=!p&&strcmp(t,ME_DRIVE_CDS_PAYLOAD)==0;
+#endif
+      if(p!=park_||drive!=drive_){park_=p;drive_=drive;invalidate();schedule();}return true;}
     bool onPdc(const bmw::BasicString<unsigned short>&v){char t[160];dash_narrow(v,t,sizeof t);dash_.onPdc(t);const bool p=first_number(t)!=0;if(p!=pdc_){pdc_=p;invalidate();schedule();}return true;}
-    bool onContext(const bmw::BasicString<unsigned short>&v){char t[300];dash_narrow(v,t,sizeof t);dash_.onContext(t);pending_count_=0;schedule();return true;}
+    bool onContext(const bmw::BasicString<unsigned short>&v){char t[300];dash_narrow(v,t,sizeof t);dash_.onContext(t);pending_count_=0;
+      // On a context transition, stop non-Park observation until a new focus/visibility event.
+      if(!park_&&drive_)native_.context(false,false,false,false,true,bd_mono_ms());
+      schedule();return true;}
     void registerData(){typedef bmw::Delegate<bool,const bmw::BasicString<unsigned short>&> D;D d;d.m_obj=this;d.m_exec=&D::execImpl<MEthanol,&MEthanol::onGear>;bmw::BasicString<char> gear("driving.gear");cdsAddPropertyChangedEventHandler(gear,0,d);d.m_exec=&D::execImpl<MEthanol,&MEthanol::onPdc>;bmw::BasicString<char> pdc("sensors.PDCStatus");cdsAddPropertyChangedEventHandler(pdc,0,d);d.m_exec=&D::execImpl<MEthanol,&MEthanol::onContext>;bmw::BasicString<char> ctx("hmi.graphicalContext");cdsAddPropertyChangedEventHandler(ctx,0,d);registered_=true;}
     void applyOne(unsigned a,uint64_t now){if(!editable())return;me_state &s=native_.state;me_prefs p=s.prefs;double step=p.units?1.:0.3785411784;
       if(a<5)p.target=kPreset[a];else if(a==5){if(me_lock(&s,now))save_pending_=true;return;}else if(a==6){me_reset(&s,now);return;}
@@ -133,7 +143,7 @@ class MEthanol:public bmw::PluginApp {
       dash_.tick();if(visible_||save_pending_||native_.needs_reap()||dash_.wantsFastTick())schedule();}
     void close(){++generation_;scheduled_=false;visible_=focused_=0;pending_count_=0;native_.shutdown();dash_.shutdown();}
 public:
-    MEthanol(bmw::IDispatcher&d,bmw::BasicString<char>n,unsigned maj,unsigned min,bmw::RHMIInterfaceVersion rhmi,const bmw::Bundle&cfg,const bmw::Bundle&res):bmw::PluginApp(d,n,maj,min,rhmi,cfg,res),native_(kRootWorker,kPrefs,ME_COLLECTOR_PORT),generation_(1),visible_(0),focused_(0),park_(false),pdc_(true),registered_(false),scheduled_(false),save_pending_(false),save_failed_(false),settle_(0),quiet_(0),pending_count_(0),knob_(1),history_(0){memset(shown_,0,sizeof shown_);memset(chart_shown_,0,sizeof chart_shown_);}
+    MEthanol(bmw::IDispatcher&d,bmw::BasicString<char>n,unsigned maj,unsigned min,bmw::RHMIInterfaceVersion rhmi,const bmw::Bundle&cfg,const bmw::Bundle&res):bmw::PluginApp(d,n,maj,min,rhmi,cfg,res),native_(kRootWorker,kPrefs,ME_COLLECTOR_PORT),generation_(1),visible_(0),focused_(0),park_(false),drive_(false),pdc_(true),registered_(false),scheduled_(false),save_pending_(false),save_failed_(false),settle_(0),quiet_(0),pending_count_(0),knob_(1),history_(0){memset(shown_,0,sizeof shown_);memset(chart_shown_,0,sizeof chart_shown_);}
     virtual ~MEthanol(){close();
 #ifdef HMI_RESCUE
       rescue_stop();

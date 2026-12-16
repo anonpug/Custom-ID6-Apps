@@ -44,15 +44,16 @@ public:
         if(fcntl(fd_,F_SETFL,O_NONBLOCK)<0||fcntl(fd_,F_SETFD,FD_CLOEXEC)<0||bind(fd_,reinterpret_cast<struct sockaddr*>(&a),sizeof a)<0){close(fd_);fd_=-1;return false;}return true;
     }
     // Call on visibility/focus/PDC/reverse events; no launches, writes or disk I/O in handlers.
-    void context(bool visible,bool focused,bool verified_park,bool blocked,uint64_t now){
-        bool was=state.visible&&state.focused&&state.parked&&!state.blocked;
-        me_context(&state,visible,focused,verified_park,blocked,now);
-        if(was&&(!visible||!focused||!verified_park||blocked))stop();
+    void context(bool visible,bool focused,bool verified_park,bool verified_drive,bool blocked,uint64_t now){
+        bool was=state.visible&&state.focused&&(state.parked||state.drive_view)&&!state.blocked;
+        bool changed=state.parked!=verified_park || state.drive_view!=(verified_drive&&!verified_park);
+        me_context_mode(&state,visible,focused,verified_park,verified_drive,blocked,now);
+        if(was&&(changed||!visible||!focused||(!verified_park&&!verified_drive)||blocked))stop();
     }
     // Call only after explicit settings confirmation, from tick. No writes for unchanged settings.
     bool save(){unsigned char d[ME_PREF_BYTES];if(!me_encode_prefs(&state.prefs,d))return false;if(saved_valid_&&!memcmp(d,saved_,sizeof d))return true;if(!saveSmallFile(prefs_path_,d,sizeof d))return false;memcpy(saved_,d,sizeof d);saved_valid_=true;return true;}
     void tick(uint64_t now){
-        const bool wanted=state.visible&&state.focused&&state.parked&&!state.blocked&&!state.locked&&(!state.prefs.ethanol_manual||!state.prefs.level_manual);
+        const bool wanted=state.visible&&state.focused&&(state.parked||state.drive_view)&&!state.blocked&&!state.locked&&(!state.prefs.ethanol_manual||!state.prefs.level_manual);
         unsigned selected=0;
         if(!state.prefs.ethanol_manual)selected|=1u<<BD_ETHANOL;
         if(!state.prefs.level_manual)selected|=1u<<BD_FUEL_LEVEL;

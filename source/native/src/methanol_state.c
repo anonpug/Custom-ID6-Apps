@@ -3,7 +3,8 @@
 #include <string.h>
 #include <math.h>
 static int range(double v,double lo,double hi){return v>=lo && v<=hi;}
-static int can_edit(const me_state *s){return s->visible && s->focused && s->parked && !s->blocked;}
+static int can_observe(const me_state *s){return s->visible && s->focused && (s->parked || s->drive_view) && !s->blocked;}
+static int can_edit(const me_state *s){return can_observe(s) && s->parked;}
 void me_defaults(me_prefs *p){memset(p,0,sizeof *p);p->target=40;p->gas=10;p->flex=75;}
 int me_prefs_valid(const me_prefs *p){
  unsigned i;
@@ -19,13 +20,15 @@ int me_prefs_valid(const me_prefs *p){
 }
 void me_init(me_state *s){memset(s,0,sizeof *s);me_defaults(&s->prefs);}
 void me_invalidate_live(me_state *s){s->ethanol.valid=s->level.valid=0;s->last_frame=0;s->trend_count=0;}
-void me_context(me_state *s,unsigned visible,unsigned focused,unsigned parked,unsigned blocked,uint64_t now){
+void me_context(me_state *s,unsigned visible,unsigned focused,unsigned parked,unsigned blocked,uint64_t now){me_context_mode(s,visible,focused,parked,0,blocked,now);}
+void me_context_mode(me_state *s,unsigned visible,unsigned focused,unsigned parked,unsigned drive_view,unsigned blocked,uint64_t now){
+ drive_view=!!drive_view && !parked;
  unsigned was=s->visible && s->focused && !s->blocked; unsigned next=visible && focused && !blocked;
- if(was!=next || s->parked!=!!parked){me_invalidate_live(s);s->opened=now;}
+ if(was!=next || s->parked!=!!parked || s->drive_view!=drive_view){me_invalidate_live(s);s->opened=now;}
  /* Leaving Park ends the fueling session, including a locked plan. */
  if(s->parked && !parked){s->verifying=0;s->locked=0;memset(&s->snapshot,0,sizeof s->snapshot);}
  if(s->parked && !parked){s->active_confirmed=s->pump_confirmed=s->tank_confirmed=0;s->manual_ethanol_set=s->manual_remaining_set=0;}
- s->visible=!!visible;s->focused=!!focused;s->parked=!!parked;s->blocked=!!blocked;
+ s->visible=!!visible;s->focused=!!focused;s->parked=!!parked;s->drive_view=drive_view;s->blocked=!!blocked;
 }
 int me_update_prefs(me_state *s,const me_prefs *p){if(!can_edit(s)||s->locked||!me_prefs_valid(p))return 0;
  if(p->gas!=s->prefs.gas||p->flex!=s->prefs.flex)s->pump_confirmed=0;
@@ -46,7 +49,7 @@ int me_confirm(me_state *s,unsigned active,unsigned pump,unsigned tank,uint64_t 
 }
 static int fresh(me_sample x,uint64_t now,uint64_t opened,uint64_t max_age){return x.valid && x.at>=opened && x.at<=now && now-x.at<max_age && range(x.value,0,100);}
 void me_samples(me_state *s,uint64_t now,uint64_t at,me_sample e,me_sample l){
- if(!s->visible||!s->focused||!s->parked||s->blocked||at<s->opened||at>now||now-at>=2500||(s->last_frame && at<=s->last_frame))return;
+ if(!can_observe(s)||at<s->opened||at>now||now-at>=2500||(s->last_frame && at<=s->last_frame))return;
  s->last_frame=at;s->ethanol=e;s->level=l;
  if(e.at>at||!fresh(e,now,s->opened,6500))s->ethanol.valid=0;
  if(l.at>at||!fresh(l,now,s->opened,3500))s->level.valid=0;
@@ -58,12 +61,13 @@ void me_samples(me_state *s,uint64_t now,uint64_t at,me_sample e,me_sample l){
  }
 }
 me_view me_get(const me_state *s,uint64_t now){me_view v;me_status st;me_input planned;memset(&v,0,sizeof v);v.phase=ME_WAITING;
- if(!can_edit(s)){v.phase=ME_NOT_PARKED;return v;}
- if(s->locked){v=s->snapshot;v.phase=ME_LOCKED;return v;}
- v.has_ethanol=s->prefs.ethanol_manual?s->manual_ethanol_set:(s->last_frame && now>=s->last_frame && now-s->last_frame<2500 && fresh(s->ethanol,now,s->opened,6500));
- v.has_level=s->prefs.capacity>0 && (s->prefs.level_manual?s->manual_remaining_set:(s->last_frame && now>=s->last_frame && now-s->last_frame<2500 && fresh(s->level,now,s->opened,3500)));
+ if(!can_observe(s)){v.phase=ME_NOT_PARKED;return v;}
+ if(s->parked && s->locked){v=s->snapshot;v.phase=ME_LOCKED;return v;}
+ v.has_ethanol=s->prefs.ethanol_manual?(s->parked && s->manual_ethanol_set):(s->last_frame && now>=s->last_frame && now-s->last_frame<2500 && fresh(s->ethanol,now,s->opened,6500));
+ v.has_level=s->prefs.capacity>0 && (s->prefs.level_manual?(s->parked && s->manual_remaining_set):(s->last_frame && now>=s->last_frame && now-s->last_frame<2500 && fresh(s->level,now,s->opened,3500)));
  if(v.has_ethanol)v.ethanol=s->prefs.ethanol_manual?s->manual_ethanol:s->ethanol.value;
  if(v.has_level)v.remaining=s->prefs.level_manual?s->manual_remaining:s->level.value*s->prefs.capacity/100.;
+ if(!can_edit(s)){v.phase=ME_NOT_PARKED;return v;}
  if(s->prefs.capacity==0){v.phase=ME_SET_CAPACITY;return v;}
  if(!v.has_ethanol||!v.has_level)return v;
  if(!s->active_confirmed){v.phase=ME_CONFIRM_ETHANOL;return v;}
