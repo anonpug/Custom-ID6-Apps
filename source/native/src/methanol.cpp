@@ -17,6 +17,14 @@
 #ifndef ME_PARK_CDS_PAYLOAD
 #error Define ME_PARK_CDS_PAYLOAD from verified target CDS data; never guess gear codes
 #endif
+#ifdef ME_TARGET_CONFIG
+#if !defined(__QNXNTO__) || !defined(__arm__) || __GNUC__ != 4 || __GNUC_MINOR__ != 4 || __GNUC_PATCHLEVEL__ != 2 || defined(__clang__)
+#error The reviewed target build requires QNX ARM GCC 4.4.2
+#endif
+#if ME_SCREEN_SURFACE <= 0 || ME_SCREEN_SURFACE > 2147483647
+#error dash-screen requires a nonzero surface representable by atoi
+#endif
+#endif
 #ifndef ME_COLLECTOR_PORT
 #error Reserve a nonconflicting ME_COLLECTOR_PORT with upstream first
 #endif
@@ -30,6 +38,18 @@
 #error MEthanol UDP ports must be distinct
 #endif
 namespace {
+// dash_narrow uses a 160-byte buffer. Never allow a truncated prefix or an
+// empty CDS event to stand in for a verified gear.
+typedef char ParkPayloadFits[(sizeof(ME_PARK_CDS_PAYLOAD)>1 && sizeof(ME_PARK_CDS_PAYLOAD)<=160)?1:-1];
+#ifdef ME_DRIVE_CDS_PAYLOAD
+typedef char DrivePayloadFits[(sizeof(ME_DRIVE_CDS_PAYLOAD)>1 && sizeof(ME_DRIVE_CDS_PAYLOAD)<=160)?1:-1];
+#endif
+static bool gearMatches(const unsigned short *raw,const char *expected){
+    if(!raw||!*expected)return false;
+    for(;*expected;++expected,++raw)
+        if(*raw!=static_cast<unsigned char>(*expected))return false;
+    return *raw==0;
+}
 const unsigned kPoll=0x4d455448u,kDataUpdate=0x40000003u;
 const char kRootWorker[]="/var/opt/hmi/data/ID5/Plugins/MEthanol/mboost-collector-qnx";
 const char kPrefs[]="/var/opt/hmi/data/ID5/MEthanol.prefs";
@@ -91,11 +111,11 @@ class MEthanol:public bmw::PluginApp {
         if(main()&&focused_==1u&&!pdc_&&knob_!=I){knob_=I;schedule();}
         return true;
     }
-    bool onGear(const bmw::BasicString<unsigned short>&v){char t[160];dash_narrow(v,t,sizeof t);dash_.onGear(t);const bool p=strcmp(t,ME_PARK_CDS_PAYLOAD)==0;
+    bool onGear(const bmw::BasicString<unsigned short>&v){char t[160];dash_narrow(v,t,sizeof t);dash_.onGear(t);const bool p=gearMatches(v.raw(),ME_PARK_CDS_PAYLOAD);
       bool drive=false;
 #ifdef ME_DRIVE_CDS_PAYLOAD
       // Maintainer-reviewed exact forward-gear payload; default is disabled.
-      drive=!p&&strcmp(t,ME_DRIVE_CDS_PAYLOAD)==0;
+      drive=!p&&gearMatches(v.raw(),ME_DRIVE_CDS_PAYLOAD);
 #endif
       if(p!=park_||drive!=drive_){park_=p;drive_=drive;invalidate();schedule();}return true;}
     bool onPdc(const bmw::BasicString<unsigned short>&v){char t[160];dash_narrow(v,t,sizeof t);dash_.onPdc(t);const bool p=first_number(t)!=0;if(p!=pdc_){

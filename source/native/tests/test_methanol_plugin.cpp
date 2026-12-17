@@ -74,12 +74,19 @@ template<class T>static void trace_update(bmw::PluginApp *app,const char*,unsign
 #include "../src/methanol.cpp"
 
 int main(){
+    const unsigned short nonAscii[]={0x100,0};
+    const unsigned short extended[]={'P','X',0};
+    assert(!gearMatches(nonAscii,"?")&&!gearMatches(extended,"P"));
+    assert(!gearMatches(extended,"")&&!gearMatches(0,"P"));
     bmw::IDispatcher dispatcher;bmw::Bundle b;
     bmw::PluginApp& app=*pluginAppInfo.create(dispatcher,"host",b,b);
     assert(app.onInit());
     app.event(100,11,true);app.event(100,1,true);app.advance(10100);
     app.event(0,1000,false);app.advance(10200);assert(state->prefs.target==40);
     assert(app.cds("driving.gear","host-park")&&app.cds("sensors.PDCStatus","0"));
+    assert(state->parked);
+    app.cds("driving.gear","host-park-extra");assert(!state->parked&&!state->drive_view);
+    app.cds("driving.gear","host-park");assert(state->parked);
     app.event(0,1104,false);app.advance(10300);assert(ring==354);
     app.event(0,1000,false); // canceled when Plan takes focus before dispatch
     app.event(521,11,true);app.event(521,1,true);

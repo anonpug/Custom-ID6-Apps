@@ -223,7 +223,7 @@ public:
             stop();
         }
         if ((visible_ || (preview_ && t >= warm_at_)) && child_ <= 0 && state_ != SCREEN_FAILED && t >= retry_at_) {
-            char port[8], status[8], surface[8];
+            char port[8], status[8], surface[12];
             snprintf(port, sizeof port, "%u", static_cast<unsigned>(cfg_.control));
             snprintf(status, sizeof status, "%u", static_cast<unsigned>(cfg_.status));
             snprintf(surface, sizeof surface, "%u", cfg_.surface);
@@ -394,7 +394,7 @@ private:
         } else {
             if (state_ == SCREEN_UP) {
                 event("screen_died_while_up");
-                char surface[8];
+                char surface[12];
                 snprintf(surface, sizeof surface, "%u", cfg_.surface);
                 const char* args[] = {cfg_.program, "--surface", surface, "--restore", 0};
                 trace_launch(cfg_.app, app_, args, -1);
