@@ -79,6 +79,12 @@ node --check web/app.js
 
 ## Private input and ARM compatibility checks
 
+After `make -f Makefile.methanol check-pack`, run `python -B tests/test_methanol_accents.py --release-plugin /path/to/public/native/plugin` with the matching upstream image archives. The test builds the combined MTools map in memory and compares every existing rule and file hash with the checked-in public map. It does not replace any shared files.
+
+Start with `python -B tools/build_methanol.py --check-compiler` from `source/native`. This independent check needs Python with pyelftools and the licensed SDP. It compiles a C object, links a C++98 executable, verifies the QNX 6.5 headers and GCC 4.4.2 macros in both languages, and checks the ARM ELF format and QNX loader. All probe files live in a temporary directory. The production build repeats this probe before compiling MEthanol. A wrapper named qcc alone cannot establish compiler compatibility.
+
+When the compiler and private files are available, keep the reviewed target header outside the checkout or under the ignored `source/native/private/` directory. Keep firmware, logs, SDK files and emulator images outside the checkout.
+
 Run from `source/native`. The Python builder works with Windows or Linux host paths. The shell entry point delegates to the same builder using `PYTHON` or `python3`. Install `pyelftools` in that interpreter. Set `NBTEVO_FRAMEWORKS_DIR` to the absolute private directory containing the two BMW frameworks. Set `NBTEVO_RUNTIME_DIR` to the directory containing all three runtime overrides if using captured runtimes. Both variables can point to the same directory. Without overrides, the linker uses the SDP runtimes.
 
 ```sh
@@ -119,6 +125,15 @@ python tests/test_methanol_pack.py
 The first command stopped before compilation because qcc and the reviewed header were unavailable. A successful build would write three development binaries under `out/methanol-dev` after ELF checks. The second command passed and regenerated the separate full-screen resources under `build-me/pack/plugin`. Never replace the shared accent map with the test map. Target linking, parked lifecycle testing, framework ABI behavior, controller and camera checks, sensor validation and installer review remain open.
 
 ## QNX 6.5 ARM emulation follow-up
+
+To check linked binaries offline, point the two private input variables above at the matching framework and runtime directories. Include the target's `libc.so.3` alongside the three runtime libraries. For example, after a development build with a P18362I profile, run the following from `source/native`.
+
+```sh
+python -B tools/build_methanol.py --firmware NBTevo_P18362I --check-linked \
+  out/methanol-dev/libMEthanol.so out/methanol-dev/mboost-collector-qnx out/methanol-dev/dash-screen-qnx
+```
+
+The checker reads ELF metadata without executing the files. It compares each binary's required global imports only with its own direct dependencies. It rejects unrecognized library names and can read the dynamic segment of a stripped QNX runtime. On the experimental P18362I guest build, 101 plugin imports, 86 collector imports and 59 screen imports matched by name. This does not check symbol versions, runtime-selected libraries, object layouts or actual HMI behavior. Repeat for each firmware with its own authorized inputs.
 
 The [isolated test harness](tests/qnx_methanol/README.md) ran under QEMU with LLVM-generated ARM objects and the QNX 2.19 linker. Two fresh boots with strict alignment passed all four planner suites, collector demo, offscreen pixel comparisons and three descriptor load/close cycles each for MEthanol and the MBoost control. All 49 imported BMW symbol names resolved. The test host's runtime order affected process shutdown. The opposite order crashed even without a plugin.
 
