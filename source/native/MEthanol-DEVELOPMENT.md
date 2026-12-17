@@ -117,3 +117,9 @@ python tests/test_methanol_pack.py
 ```
 
 The first command stopped before compilation because qcc and the reviewed header were unavailable. A successful build would write three development binaries under `out/methanol-dev` after ELF checks. The second command passed and regenerated the separate full-screen resources under `build-me/pack/plugin`. Never replace the shared accent map with the test map. Target linking, parked lifecycle testing, framework ABI behavior, controller and camera checks, sensor validation and installer review remain open.
+
+## QNX 6.5 ARM emulation follow-up
+
+The [isolated test harness](tests/qnx_methanol/README.md) ran under QEMU with LLVM-generated ARM objects and the QNX 2.19 linker. Two fresh boots with strict alignment passed all four planner suites, collector demo, offscreen pixel comparisons and three descriptor load/close cycles each for MEthanol and the MBoost control. All 49 imported BMW symbol names resolved. The test host's runtime order affected process shutdown. The opposite order crashed even without a plugin.
+
+These results apply to the isolated test host. No BMW dispatcher was instantiated. The separate release requirements above still apply, including the reviewed configuration, licensed qcc build and vehicle lifecycle checks.

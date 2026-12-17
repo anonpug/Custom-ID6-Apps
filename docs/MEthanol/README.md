@@ -1,6 +1,6 @@
 # MEthanol — native ID6 development candidate
 
-**Not installable yet.** This is a source contribution candidate for the fork of CalgonDD/Custom-ID6-Apps based on main `f13636246799e43c9ec53953ffeb14e5504ccb13`. The portable calculation/state/UI formatting code has passed host tests; the BMW PluginApp, screen pack, target build and installer are not validated. Do not install or flash this package to a car. This contribution is intended only for feature/m-ethanol. Source changes are committed on the fork's feature branch.
+**Not installable yet.** This is a source contribution candidate for the fork of CalgonDD/Custom-ID6-Apps based on main `f13636246799e43c9ec53953ffeb14e5504ccb13`. The planner, offscreen dashboard and plugin descriptor passed [experimental QNX emulation checks](../../source/native/tests/qnx_methanol/README.md). The BMW dispatcher, actual display, vehicle signals, production build and installer remain unverified. Do not install or flash this package to a car. Source changes are confined to the fork's `feature/m-ethanol` branch.
 
 ## What is included
 - `source/native/src/methanol_mix.*`: bounded blend calculation, unreachable range, invalid input handling.
