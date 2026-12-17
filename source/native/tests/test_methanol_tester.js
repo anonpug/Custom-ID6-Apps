@@ -9,6 +9,7 @@ function element(id) {
     if (!elements.has(id)) elements.set(id, {
         style: {setProperty() {}}, classList: {add() {}, remove() {}},
         scrollTop: 0, clientWidth: 1280, click() { this.onclick(); },
+        blur() {}, addEventListener(type, fn) { this[type] = fn; },
         getBoundingClientRect() { return {top: 0, bottom: 100}; },
         set innerHTML(text) {
             this.buttons = [...text.matchAll(/<button data-action="(act\d+)"([^>]*)>/g)]
@@ -27,6 +28,31 @@ const context = vm.createContext({document, window: {matchMedia: () => ({}), add
 const run = source => vm.runInContext(source, context);
 run(html.split('<script>')[1].split('</script>')[0]);
 assert.equal(run('result().ready'), true);
+function press(k, repeat=false, target={}) {
+    let handled=false;
+    key({key:k, repeat, target, preventDefault(){handled=true;}});
+    return handled;
+}
+const initialFocus=run('focus');
+assert.equal(press('PageDown'),false);
+run("$('bimmulator').checked=true;$('bimmulator').onchange()");
+assert.equal(press('PageDown',false,{tagName:'INPUT'}),false);
+assert.equal(press('PageDown',true),true);
+assert.notEqual(run('focus'),initialFocus);
+element('screen').wheel({deltaX:0,deltaY:-100, preventDefault(){}});
+assert.equal(run('focus'),initialFocus);
+press('ArrowUp');
+assert.equal(run('page'),7);
+press('Backspace');press('Backspace',true);
+assert.equal(run('pane'),'categories');
+press('Backspace');press('ArrowDown');
+assert.equal(run('page'),0);
+press('ArrowLeft');press(' ');
+assert.equal(run('pane'),'options');
+press('Escape');press('Escape');
+assert.equal(run('S.target'),40);
+run("$('bimmulator').checked=false;$('bimmulator').onchange()");
+assert.equal(press(' '),false);
 run('turn(-1); turn(-1); push()');
 assert.equal(run('page'), 0);
 assert.equal(run('pane'), 'options');
