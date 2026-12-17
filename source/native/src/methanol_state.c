@@ -104,11 +104,26 @@ int me_capacity_accept(me_state *s,uint64_t now){
  p.capacity=liters;if(!me_update_prefs(s,&p))return 0;
  s->tank_confirmed=0;s->manual_remaining_set=0;s->capacity_count=0;s->capacity_level_at=0;return 1;
 }
+/* Expire before accepting a replacement, even when the new values match.
+   A brief page transition clears last_frame but retains the sample timestamps. */
+void me_expire_live(me_state *s,uint64_t now){
+ int gap=s->last_frame && (now<s->last_frame || now-s->last_frame>=2500);
+ if(s->locked)return;
+ if(gap || now<s->ethanol.at || now-s->ethanol.at>=6500){
+  if(!s->prefs.ethanol_manual)s->active_confirmed=0;
+  s->ethanol.valid=0;s->trend_count=0;
+ }
+ if(gap || now<s->level.at || now-s->level.at>=3500){
+  if(!s->prefs.level_manual)s->tank_confirmed=0;
+  s->level.valid=0;s->capacity_count=0;s->capacity_level_at=0;
+ }
+}
 void me_samples(me_state *s,uint64_t now,uint64_t at,me_sample e,me_sample l){
  if(!can_observe(s)||at<s->opened||at>now||now-at>=2500||(s->last_frame && at<=s->last_frame))return;
  /* Never replace a newer reading with an older sample in a newer frame. */
  if((s->ethanol.valid&&e.valid&&e.at<s->ethanol.at) ||
     (s->level.valid&&l.valid&&l.at<s->level.at))return;
+ me_expire_live(s,now);
  s->last_frame=at;s->ethanol=e;s->level=l;
  if(e.at>at||!fresh(e,now,s->opened,6500))s->ethanol.valid=0;
  if(l.at>at||!fresh(l,now,s->opened,3500)){s->level.valid=0;s->capacity_count=0;s->capacity_level_at=0;}

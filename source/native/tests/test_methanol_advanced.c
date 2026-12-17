@@ -6,6 +6,12 @@
 static int near(double a,double b){return fabs(a-b)<1e-6;}
 static me_sample sample(double v,uint64_t t){me_sample s={v,t,1};return s;}
 static void feed(me_state *s,uint64_t t,double e){me_samples(s,t,t,sample(e,t),sample(30,t));}
+/* The collector sends heartbeats between distinct ethanol observations. */
+static void next_ethanol(me_state *s,uint64_t t,double e){
+ uint64_t at;
+ for(at=s->last_frame+1000;at<t;at+=1000)me_samples(s,at,at,s->ethanol,sample(30,at));
+ feed(s,t,e);
+}
 static void init(me_state *s){me_prefs p;me_init(s);me_context(s,1,1,1,0,100);p=s->prefs;p.capacity=60;assert(me_update_prefs(s,&p));feed(s,200,30);assert(me_confirm(s,1,1,1,200));}
 static void legacy(unsigned char d[ME_PREF_V1_BYTES]){unsigned i;uint32_t h=2166136261u;memset(d,0,ME_PREF_V1_BYTES);memcpy(d,"MEP1",4);d[4]=0x60;d[5]=0xea;d[8]=0x40;d[9]=0x9c;d[12]=0x10;d[13]=0x27;d[16]=0xf8;d[17]=0x24;d[18]=1;for(i=0;i<32;i++){h^=d[i];h*=16777619u;}for(i=0;i<4;i++)d[32+i]=(unsigned char)(h>>(8*i));}
 int main(void){
@@ -22,14 +28,14 @@ int main(void){
  p=s.prefs;p.minimum=0;p.tolerance=0;p.target=100;assert(me_update_prefs(&s,&p));assert(me_smart_target(&s,200));assert(s.prefs.target==61&&me_get(&s,200).phase==ME_READY);
  assert(me_profile(&s,0,1));assert(me_saved_target(&s,0,1));p=s.prefs;p.flex=70;p.target=40;assert(me_update_prefs(&s,&p));assert(me_profile(&s,0,0));assert(!s.pump_confirmed&&s.prefs.flex==75);assert(me_saved_target(&s,0,0)&&s.prefs.target==61);assert(!me_profile(&s,1,0));assert(!me_saved_target(&s,3,1));
  p=s.prefs;p.target=40;assert(me_update_prefs(&s,&p));assert(me_confirm(&s,1,1,1,200));assert(me_lock(&s,200));assert(s.prefs.history_count==1&&s.prefs.history[0].status==ME_FILL_PLANNED);assert(!me_lock(&s,200));
- assert(me_begin_verify(&s,300));assert(!me_verify_fill(&s,300));feed(&s,500,39.8);assert(me_confirm(&s,1,0,0,500));assert(!me_verify_fill(&s,500));feed(&s,5500,40);feed(&s,10500,40.1);assert(me_stable(&s,10500));assert(me_verify_fill(&s,10500));assert(s.prefs.history[0].status==ME_FILL_VERIFIED&&s.prefs.history[0].measured_mp==40100);assert(!me_verify_fill(&s,10500));
+ assert(me_begin_verify(&s,300));assert(!me_verify_fill(&s,300));feed(&s,500,39.8);assert(me_confirm(&s,1,0,0,500));assert(!me_verify_fill(&s,500));next_ethanol(&s,5500,40);next_ethanol(&s,10500,40.1);assert(me_stable(&s,10500));assert(me_verify_fill(&s,10500));assert(s.prefs.history[0].status==ME_FILL_VERIFIED&&s.prefs.history[0].measured_mp==40100);assert(!me_verify_fill(&s,10500));
  assert(me_encode_prefs(&s.prefs,bytes));assert(me_decode_prefs(bytes,sizeof bytes,&q));assert(q.history_count==1&&q.history[0].measured_mp==40100&&q.profile_mask==1&&q.saved_mask==1);
  legacy(old);assert(me_decode_prefs(old,sizeof old,&q));assert(near(q.capacity,60)&&near(q.target,40)&&near(q.gas,10)&&near(q.flex,75)&&q.history_count==0);
  for(i=0;i<ME_HISTORY_COUNT+3;i++){assert(me_reset(&s,11000+i*100));feed(&s,11001+i*100,30);assert(me_confirm(&s,1,1,1,11001+i*100));assert(me_lock(&s,11001+i*100));}
  assert(s.prefs.history_count==ME_HISTORY_COUNT);for(i=1;i<ME_HISTORY_COUNT;i++)assert(s.prefs.history[i].status==ME_FILL_UNVERIFIED);assert(me_discard_fill(&s,13000));assert(!s.locked);
  assert(!s.active_confirmed&&!s.pump_confirmed&&!s.tank_confirmed&&!s.last_frame);
  feed(&s,13001,30);assert(!me_lock(&s,13001));
- init(&s);assert(me_lock(&s,200));assert(me_begin_verify(&s,300));feed(&s,500,38);feed(&s,5500,40);feed(&s,10500,41);assert(!me_stable(&s,10500));feed(&s,15500,41);feed(&s,20500,41);assert(me_stable(&s,20500));assert(!me_stable(&s,23000));me_context(&s,1,1,0,0,23001);assert(!s.verifying&&!s.trend_count);
+ init(&s);assert(me_lock(&s,200));assert(me_begin_verify(&s,300));feed(&s,500,38);next_ethanol(&s,5500,40);next_ethanol(&s,10500,41);assert(!me_stable(&s,10500));next_ethanol(&s,15500,41);next_ethanol(&s,20500,41);assert(me_stable(&s,20500));assert(!me_stable(&s,23000));me_context(&s,1,1,0,0,23001);assert(!s.verifying&&!s.trend_count);
  /* Verified forward-gear observation must not permit editing or retain previous session inputs. */
  init(&s);assert(me_lock(&s,200));me_context_mode(&s,1,1,0,1,0,300);assert(!s.locked&&!s.active_confirmed&&!s.last_frame);feed(&s,299,40);assert(!s.last_frame);feed(&s,301,40);v=me_get(&s,301);assert(v.phase==ME_NOT_PARKED&&v.has_ethanol&&v.has_level&&near(v.ethanol,40)&&near(v.remaining,18));
  me_render(&s,301,&ui);assert(!strcmp(ui.label[ME_UI_ETHANOL],"E40")&&!strcmp(ui.label[ME_UI_FLEX],"--")&&strstr(ui.label[ME_UI_STATUS],"Drive"));

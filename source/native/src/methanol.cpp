@@ -101,6 +101,8 @@ class MEthanol:public bmw::PluginApp {
     template<unsigned I>bool show(const bmw::Parcel&e){
         bool b;if(!PAGE_BOOL(e,b))return true;
         const unsigned bit=1u<<I;
+        if(b&&(visible_&bit)&&!(drive_paused_&&focused_==bit))return true;
+        if(!b&&!(visible_&bit)&&focused_!=bit)return true;
         if(b){visible_|=bit;if(focused_==bit)drive_paused_=false;}
         else{
             visible_&=~bit;
@@ -114,6 +116,7 @@ class MEthanol:public bmw::PluginApp {
         const unsigned bit=1u<<I;
         // A late focus-out from the previous page must not cancel a new press.
         if(!b&&focused_!=bit)return true;
+        if(b&&focused_==bit&&!drive_paused_&&!dash_.contextBlocked())return true;
         if(!b||focused_!=bit)pending_count_=0;
         if(focused_==1u&&I!=0)dash_.focus(false);
         focused_=b?bit:0;
@@ -128,7 +131,7 @@ class MEthanol:public bmw::PluginApp {
         return true;
     }
     template<unsigned I>bool select(const bmw::Parcel&){
-        if(main()&&focused_==1u&&!pdc_&&knob_!=I){knob_=I;schedule();}
+        if(main()&&focused_==1u&&!pdc_&&!dash_.contextBlocked()&&knob_!=I){knob_=I;schedule();}
         return true;
     }
     bool onGear(const bmw::BasicString<unsigned short>&v){char t[160];dash_narrow(v,t,sizeof t);dash_.onGear(t);const bool p=cdsMatches(v.raw(),ME_PARK_CDS_PAYLOAD);
@@ -303,6 +306,7 @@ class MEthanol:public bmw::PluginApp {
       }}
     }
     void tick(){HmiTraceCall scope("MEthanol","tick",this,generation_,!dash_.available());const uint64_t now=bd_mono_ms();if(!registered_)registerData();
+      me_expire_live(&native_.state,now);
       const me_sample ethanol=native_.state.ethanol,level=native_.state.level;
       native_.receive(now);
       // A confirm press belongs to the value the user saw before this tick.

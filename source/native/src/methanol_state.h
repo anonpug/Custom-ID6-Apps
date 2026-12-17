@@ -33,6 +33,7 @@ int me_manual(me_state *s, unsigned ethanol, double value);
 int me_confirm(me_state *s, unsigned active, unsigned pump, unsigned tank, uint64_t now);
 void me_samples(me_state *s, uint64_t now, uint64_t frame_at, me_sample ethanol, me_sample level);
 void me_invalidate_live(me_state *s);
+void me_expire_live(me_state *s, uint64_t now);
 /* CDS sensors.fuel tanklevel is remaining liters, NOT nominal capacity.
  * Pair distinct fresh readings with OBD fuel-level percent while parked.
  * Suggestion is ephemeral and requires explicit acceptance. */

@@ -42,6 +42,13 @@ int main(void){me_state s;me_prefs p,q;me_view v;me_ui ui;unsigned char d[ME_PRE
  me_context(&s,1,0,1,0,2711);me_context(&s,1,1,1,0,2712);
  me_samples(&s,2713,2713,sample(31,2713),sample(35,2713));
  assert(s.active_confirmed&&!s.tank_confirmed&&!me_lock(&s,2713));
+ /* Matching readings after a transport gap cannot revive expired approvals. */
+ start(&s);feed(&s,200);assert(me_confirm(&s,1,1,1,200));
+ feed(&s,2700);assert(!s.active_confirmed&&!s.tank_confirmed&&s.pump_confirmed);
+ assert(!me_lock(&s,2700)&&s.trend_count==1);
+ assert(me_confirm(&s,1,1,1,2700));
+ me_context(&s,1,0,1,0,2701);me_context(&s,1,1,1,0,10000);feed(&s,10001);
+ assert(!s.active_confirmed&&!s.tank_confirmed);
  /* No vehicle-specific tank assumption on first run. */
  me_init(&s);me_context(&s,1,1,1,0,100);feed(&s,200);
  assert(s.prefs.capacity==0);v=me_get(&s,200);assert(v.phase==ME_SET_CAPACITY&&v.has_ethanol&&!v.has_level);

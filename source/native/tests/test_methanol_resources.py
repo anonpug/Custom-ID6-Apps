@@ -47,6 +47,18 @@ class Resources(unittest.TestCase):
     action=int(button.get('action'))-1000
     if 0<=action<len(expected):expected[action]|=1<<pages.index(int(state.get('id')))
   self.assertEqual(masks,expected)
+  # The right number of handlers alone cannot catch a swapped knob or BACK target.
+  self.assertEqual([int(b.get('selectAction')) for b in buttons],list(range(1100,1106)))
+  self.assertEqual([int(b.get('action')) for b in buttons],[1000,1001,1002,1003,1004,521])
+  destinations={int(a.get('id')):int(a.get('target')) for a in app.find('actions') if a.get('target')}
+  states={int(s.get('id')):s for s in app.find('hmiStates')}
+  option=states[100].find('optionComponents/button')
+  self.assertEqual(destinations[int(option.get('action'))],520)
+  self.assertEqual(states[520].get('parentId'),'100')
+  categories=[destinations[int(b.get('action'))] for b in states[520].iter('button')]
+  self.assertEqual(categories,[521,524,522,523,525,526,527,528])
+  for child in categories:self.assertEqual(states[child].get('parentId'),'520')
+  self.assertEqual(destinations[521],521)
   groups=re.findall(r'case (\d+): \{\s+const unsigned ids\[\]=\{([^}]+)',native)
   self.assertEqual(len(groups),9)
   for bit,ids in groups:

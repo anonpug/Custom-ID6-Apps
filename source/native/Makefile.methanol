@@ -14,7 +14,7 @@ check-pack:
 	python3 tests/test_methanol_pack.py
 	$(CC) $(CFLAGS) -UNDEBUG -Isrc tests/qnx_methanol/render.c -o build-me/test-render
 	./build-me/test-render build-me/pack/plugin/MEthanol_screen.pak
-TESTS = build-me/test_mix build-me/test_state build-me/test_properties build-me/test_advanced build-me/test_plugin
+TESTS = build-me/test_mix build-me/test_state build-me/test_properties build-me/test_advanced build-me/test_plugin build-me/test_persistence
 test: $(TESTS)
 	@set -e; for t in $(TESTS); do ./$$t; done
 build-me/test_mix: tests/test_methanol_mix.c $(SRC) $(HDR)
@@ -34,5 +34,7 @@ build-me/%.o: src/%.c $(HDR)
 	$(CC) $(CFLAGS) -UNDEBUG -Isrc -c $< -o $@
 build-me/test_plugin: tests/test_methanol_plugin.cpp tests/stubs/bmw_list.h src/methanol.cpp src/plugin_factory.h src/dash_models_MEthanol.h $(HDR) $(SRC:src/%.c=build-me/%.o)
 	$(CXX) $(CXXFLAGS) -UNDEBUG -Itests/stubs -Isrc $< $(filter %.o,$^) -lm -o $@
+build-me/test_persistence: tests/test_methanol_persistence.cpp src/methanol_native.h src/small_file.h src/diagnostic_worker.h src/worker_backoff.h src/gauge_core.h $(HDR) $(SRC:src/%.c=build-me/%.o)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -Isrc $< $(filter %.o,$^) -lm -o $@
 clean:
 	rm -rf build-me
