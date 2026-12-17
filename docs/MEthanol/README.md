@@ -38,6 +38,8 @@ Host tests cover representative calculations, malformed input, timestamps, prefe
 
 ## Remaining before vehicle testing / PR readiness
 
+For a local Windows report, see [MEthanol trial check](../../source/cmd/methanol-check/README.md). It reads a saved diagnostic snapshot and counts local build files. It cannot connect to a vehicle, install an app, or remove one.
+
 The native planner discards live confirmations after a 2.5-second gap in collector frames, even if the next reading has the same value. Manual inputs remain independent. The host tests cover interrupted preference writes and 1,000 focus and parking sensor interruptions. The [controller guide](CONTROLLER-NAVIGATION.md) also covers optional Bimmulator shortcuts in the HTML tester.
 The offline dispatcher test replays Park (`{"gear":3}`) and reverse (`{"gear":2}`) from the P18362I signal format. Parking distance control status 1 blocks interaction. Status 2 clears that hold, subject to camera, focus and gear checks. Status 0 is also accepted for upstream compatibility. Unknown or malformed status stays blocked. This replay does not establish the timing of camera handoff or signal availability on other firmware.
 
