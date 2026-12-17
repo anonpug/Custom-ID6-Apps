@@ -12,12 +12,14 @@ def validate(log, host_frames):
         raise ValueError("Guest fault, even if the last loader cycle completed")
     run = log.split(start)[1].split(end)[0]
     for name in ("mecollect", "mescreen", "memix", "meproperties", "mestate", "meadvanced",
-                 "merender", "base", "reference", "meprobe"):
+                 "merender", "menative", "base", "reference", "meprobe"):
         # The no-argument screen worker must reject missing surface and port settings.
         expected = "64" if name == "mescreen" else "0"
         statuses = re.findall(r"Process \d+ \(" + name + r"\) exited status=(\d+)\.", run)
         if statuses != [expected]:
             raise ValueError(f"{name}: expected one exit {expected}, got {statuses}")
+    if run.count("MEthanol worker recovery passed") != 1:
+        raise ValueError("Missing worker recovery check")
     for app in ("MBoost", "MEthanol"):
         if re.findall(app + r" loader cycle (\d+) passed", run) != ["1", "2", "3"]:
             raise ValueError(f"Incomplete {app} loader check")

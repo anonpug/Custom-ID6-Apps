@@ -123,3 +123,7 @@ The first command stopped before compilation because qcc and the reviewed header
 The [isolated test harness](tests/qnx_methanol/README.md) ran under QEMU with LLVM-generated ARM objects and the QNX 2.19 linker. Two fresh boots with strict alignment passed all four planner suites, collector demo, offscreen pixel comparisons and three descriptor load/close cycles each for MEthanol and the MBoost control. All 49 imported BMW symbol names resolved. The test host's runtime order affected process shutdown. The opposite order crashed even without a plugin.
 
 These results apply to the isolated test host. No BMW dispatcher was instantiated. The separate release requirements above still apply, including the reviewed configuration, licensed qcc build and vehicle lifecycle checks.
+
+The native receiver now retries a failed loopback bind on a settled, eligible tick with the same bounded backoff as worker launch failures. Retries preserve in-memory edits. The QNX lifecycle test uses a separate loopback peer to verify both signal masks, worker exit, invalidation, PDC blocking, restart and focus loss. It does not exercise the real diagnostic lease or gateway.
+
+The plugin rejects known port and surface conflicts at compile time. Recheck assignments against the current upstream tree before allocating resources. The host dispatcher replays the P18362I Park envelope without defining a production Park mapping. PDC 1 and unrecognized statuses block input. PDC 0 and 2 release only the PDC hold.

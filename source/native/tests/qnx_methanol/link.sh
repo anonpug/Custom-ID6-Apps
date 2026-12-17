@@ -14,6 +14,8 @@ for t in mix properties state advanced; do
     program "me$t" "test_methanol_$t.o" methanol_mix.o methanol_state.o methanol_ui.o eabi.o libm.so.2
 done
 program merender render.o eabi.o libm.so.2
+program mepeer peer.o gauge_core.o eabi.o libm.so.2 libsocket.so.3
+program menative native.o gauge_core.o methanol_mix.o methanol_state.o eabi.o libm.so.2 libsocket.so.3
 program mecollect collector.o gauge_core.o boost_tone.o diag_link.o dsi_bind.o dsi_client.o \
     most_proto.o most_link.o eabi.o libm.so.2 libsocket.so.3
 program mescreen dash_screen.o eabi.o libsocket.so.3

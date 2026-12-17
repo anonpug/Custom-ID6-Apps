@@ -38,11 +38,16 @@ public:
         if(fd_>=0)return true;
         unsigned char data[ME_PREF_BYTES]; FILE *f=fopen(prefs_path_,"rb");
         if(f){const size_t n=fread(data,1,sizeof data,f);bool ok=fgetc(f)==EOF&&!ferror(f);fclose(f);if(ok&&me_decode_prefs(data,static_cast<unsigned>(n),&state.prefs)&&n==sizeof data){memcpy(saved_,data,sizeof data);saved_valid_=true;}}
-        if(port_==0||port_==BD_UDP_PORT||port_>65535)return false;
+        return openReceiver();
+    }
+private:
+    bool openReceiver(){
+        if(port_<1024||port_==BD_UDP_PORT||port_>65535)return false;
         fd_=socket(AF_INET,SOCK_DGRAM,0);if(fd_<0)return false;
         struct sockaddr_in a;memset(&a,0,sizeof a);a.sin_family=AF_INET;a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);a.sin_port=htons(static_cast<unsigned short>(port_));
         if(fcntl(fd_,F_SETFL,O_NONBLOCK)<0||fcntl(fd_,F_SETFD,FD_CLOEXEC)<0||bind(fd_,reinterpret_cast<struct sockaddr*>(&a),sizeof a)<0){close(fd_);fd_=-1;return false;}return true;
     }
+public:
     // Call on visibility/focus/PDC/reverse events; no launches, writes or disk I/O in handlers.
     void context(bool visible,bool focused,bool verified_park,bool verified_drive,bool blocked,uint64_t now){
         bool was=state.visible&&state.focused&&(state.parked||state.drive_view)&&!state.blocked;
@@ -79,7 +84,13 @@ public:
         if(!state.prefs.level_manual)selected|=1u<<BD_FUEL_LEVEL;
         if(!wanted){stop();return;}
         if(child_>0&&mask_!=selected){stop();return;}
-        if(child_<=0&&fd_>=0&&now>=retry_&&now>=state.opened&&now-state.opened>=1500){
+        if(child_<=0&&now>=retry_&&now>=state.opened&&now-state.opened>=1500){
+            // The previous session may still own the port. Never reload preferences on retry.
+            if(fd_<0&&!openReceiver()){
+                backoff_.launched(now);
+                retry_=backoff_.ended(now,2000,true);
+                return;
+            }
             // Flush old frames before starting a new collector session. Bounded; timestamp gate remains active.
             char b[BD_MAX_PACKET+1];for(unsigned i=0;i<16;i++)if(recv(fd_,b,sizeof b,0)<=0)break;
             me_invalidate_live(&state);state.opened=now;

@@ -51,9 +51,11 @@ def main():
         compile_one(cc, f"tests/test_methanol_{suite}.c", "test_methanol_" + suite)
     for unit in ("eabi", "render", "control"):
         compile_one(cc, HERE / (unit + ".c"), "base" if unit == "control" else unit)
+    compile_one(cc, HERE / "peer.c", "peer")
+    compile_one(cxx, HERE / "native.cpp", "native")
     compile_one(cxx, HERE / "loader.cpp", "probe")
     compile_one([*cxx, "-DME_UPSTREAM_CONTROL"], HERE / "loader.cpp", "reference")
-    # Same synthetic inputs as the no-I/O dispatcher test. Surface zero is invalid
+    # Synthetic inputs for descriptor loading only. Surface zero is invalid
     # for deployment. The loader only reads the descriptor and never calls create.
     compile_one([*cxx, '-DME_PARK_CDS_PAYLOAD="host-park"', "-DME_COLLECTOR_PORT=61001",
                  "-DME_SCREEN_CONTROL_PORT=61002", "-DME_SCREEN_STATUS_PORT=61003",
