@@ -64,8 +64,8 @@ struct HmiTraceCall {HmiTraceCall(const char*,const char*,void*,unsigned,bool){}
 template<class T>static void trace_update(bmw::PluginApp *app,const char*,unsigned id,const T& v){
     app->updateModel(id,v);
 }
-// Synthetic identifiers for this no-I/O test only.
-#define ME_PARK_CDS_PAYLOAD "host-park"
+// Replay the Park envelope from the dashboard tests. Ports and Drive are synthetic.
+#define ME_PARK_CDS_PAYLOAD "{\"gear\":3}"
 #define ME_DRIVE_CDS_PAYLOAD "host-drive"
 #define ME_COLLECTOR_PORT 61001
 #define ME_SCREEN_CONTROL_PORT 61002
@@ -76,18 +76,30 @@ template<class T>static void trace_update(bmw::PluginApp *app,const char*,unsign
 int main(){
     const unsigned short nonAscii[]={0x100,0};
     const unsigned short extended[]={'P','X',0};
-    assert(!gearMatches(nonAscii,"?")&&!gearMatches(extended,"P"));
-    assert(!gearMatches(extended,"")&&!gearMatches(0,"P"));
+    assert(!cdsMatches(nonAscii,"?")&&!cdsMatches(extended,"P"));
+    assert(!cdsMatches(extended,"")&&!cdsMatches(0,"P"));
     bmw::IDispatcher dispatcher;bmw::Bundle b;
     bmw::PluginApp& app=*pluginAppInfo.create(dispatcher,"host",b,b);
     assert(app.onInit());
     app.event(100,11,true);app.event(100,1,true);app.advance(10100);
     app.event(0,1000,false);app.advance(10200);assert(state->prefs.target==40);
-    assert(app.cds("driving.gear","host-park")&&app.cds("sensors.PDCStatus","0"));
-    assert(state->parked);
-    app.cds("driving.gear","host-park-extra");assert(!state->parked&&!state->drive_view);
-    app.cds("driving.gear","host-park");assert(state->parked);
+    assert(app.cds("driving.gear",ME_PARK_CDS_PAYLOAD)&&app.cds("sensors.PDCStatus","{\"PDCStatus\":2}"));
+    assert(state->parked&&!state->blocked);
+    app.cds("driving.gear","{\"gear\":3}extra");assert(!state->parked&&!state->drive_view);
+    app.cds("driving.gear",ME_PARK_CDS_PAYLOAD);assert(state->parked);
+    app.event(0,1000,false);
+    app.cds("sensors.PDCStatus","{\"PDCStatus\":1}");assert(state->blocked);
+    app.cds("driving.gear","{\"gear\":2}");assert(!state->parked);
+    app.cds("sensors.PDCStatus","{\"PDCStatus\":2}");assert(!state->blocked);
+    app.event(0,1000,false);
+    app.cds("driving.gear",ME_PARK_CDS_PAYLOAD);
+    const char *invalid[]={"", "{\"PDCStatus\":3}", "{\"error\":0}", "{\"PDCStatus\":2}x", "-0"};
+    for(unsigned i=0;i<sizeof invalid/sizeof invalid[0];++i){
+        app.cds("sensors.PDCStatus",invalid[i]);assert(state->blocked);
+        app.cds("sensors.PDCStatus","{\"PDCStatus\":0}");assert(!state->blocked);
+    }
     app.event(0,1104,false);app.advance(10300);assert(ring==354);
+    assert(state->prefs.target==40);
     app.event(0,1000,false); // canceled when Plan takes focus before dispatch
     app.event(521,11,true);app.event(521,1,true);
     app.event(0,1008,false);app.event(100,1,false);app.event(100,11,false);
@@ -110,7 +122,7 @@ int main(){
     assert(!state->drive_view);
     app.event(100,1,true);assert(state->drive_view);
     // A page must publish only its own models and stop writing when stable.
-    app.cds("driving.gear","host-park");
+    app.cds("driving.gear",ME_PARK_CDS_PAYLOAD);
     app.event(100,11,false);
     const unsigned pages[]={520,522,523,524,525,526,527,528};
     const unsigned counts[]={1,4,5,4,3,3,1,14};

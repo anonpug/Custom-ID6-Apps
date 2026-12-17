@@ -37,6 +37,20 @@
 #if ME_COLLECTOR_PORT == ME_SCREEN_CONTROL_PORT || ME_COLLECTOR_PORT == ME_SCREEN_STATUS_PORT || ME_SCREEN_CONTROL_PORT == ME_SCREEN_STATUS_PORT
 #error MEthanol UDP ports must be distinct
 #endif
+// Known assignments from test_upstream_ports.py, the diagnostic lease, AirPlay
+// and screen_control.h. Passing this check does not reserve an unused number.
+#define ME_PORT_IN_USE(p) (((p)>=42860 && (p)<=42866) || (p)==42868 || (p)==42869 || \
+    ((p)>=42871 && (p)<=42886) || ((p)>=42889 && (p)<=42897) || (p)==42903 || \
+    ((p)>=42905 && (p)<=42916) || ((p)>=42920 && (p)<=42928) || (p)==56311)
+#if ME_PORT_IN_USE(ME_COLLECTOR_PORT) || ME_PORT_IN_USE(ME_SCREEN_CONTROL_PORT) || ME_PORT_IN_USE(ME_SCREEN_STATUS_PORT)
+#error MEthanol port conflicts with an existing service
+#endif
+#undef ME_PORT_IN_USE
+#if ME_SCREEN_SURFACE == 256 || (ME_SCREEN_SURFACE >= 1280 && ME_SCREEN_SURFACE <= 1282) || \
+    (ME_SCREEN_SURFACE >= 1301 && ME_SCREEN_SURFACE <= 1306) || \
+    (ME_SCREEN_SURFACE >= 1308 && ME_SCREEN_SURFACE <= 1315) || ME_SCREEN_SURFACE == 1317
+#error MEthanol surface conflicts with an existing display
+#endif
 namespace {
 // dash_narrow uses a 160-byte buffer. Never allow a truncated prefix or an
 // empty CDS event to stand in for a verified gear.
@@ -44,7 +58,7 @@ typedef char ParkPayloadFits[(sizeof(ME_PARK_CDS_PAYLOAD)>1 && sizeof(ME_PARK_CD
 #ifdef ME_DRIVE_CDS_PAYLOAD
 typedef char DrivePayloadFits[(sizeof(ME_DRIVE_CDS_PAYLOAD)>1 && sizeof(ME_DRIVE_CDS_PAYLOAD)<=160)?1:-1];
 #endif
-static bool gearMatches(const unsigned short *raw,const char *expected){
+static bool cdsMatches(const unsigned short *raw,const char *expected){
     if(!raw||!*expected)return false;
     for(;*expected;++expected,++raw)
         if(*raw!=static_cast<unsigned char>(*expected))return false;
@@ -66,7 +80,13 @@ const unsigned kActions=sizeof kActionPages/sizeof kActionPages[0];
 const unsigned kPageCount=sizeof kPages/sizeof kPages[0];
 const unsigned kSettingsCount=29;
 static double bound(double v,double lo,double hi){return v<lo?lo:v>hi?hi:v;}
-static int first_number(const char *p){for(;*p;p++)if(*p>='0'&&*p<='9')return atoi(p);return -1;}
+// Upstream MHD uses 0 for clear. The dashboard and AirPlay use 2.
+// Don't release camera priority on an unknown status or an unrelated number.
+static bool pdcClear(const bmw::BasicString<unsigned short>&value){
+    const unsigned short *p=value.raw();
+    return cdsMatches(p,"0")||cdsMatches(p,"2")||
+           cdsMatches(p,"{\"PDCStatus\":0}")||cdsMatches(p,"{\"PDCStatus\":2}");
+}
 }
 class MEthanol:public bmw::PluginApp {
     MEthanolNative native_;DashCtl dash_;unsigned generation_,visible_,focused_;bool park_,drive_,pdc_,drive_paused_,registered_,scheduled_,save_pending_,save_failed_;uint64_t settle_,quiet_;unsigned pending_[16],pending_count_,knob_,history_;char shown_[kSettingsCount][96];unsigned chart_shown_[12];
@@ -111,14 +131,14 @@ class MEthanol:public bmw::PluginApp {
         if(main()&&focused_==1u&&!pdc_&&knob_!=I){knob_=I;schedule();}
         return true;
     }
-    bool onGear(const bmw::BasicString<unsigned short>&v){char t[160];dash_narrow(v,t,sizeof t);dash_.onGear(t);const bool p=gearMatches(v.raw(),ME_PARK_CDS_PAYLOAD);
+    bool onGear(const bmw::BasicString<unsigned short>&v){char t[160];dash_narrow(v,t,sizeof t);dash_.onGear(t);const bool p=cdsMatches(v.raw(),ME_PARK_CDS_PAYLOAD);
       bool drive=false;
 #ifdef ME_DRIVE_CDS_PAYLOAD
       // Maintainer-reviewed exact forward-gear payload; default is disabled.
-      drive=!p&&gearMatches(v.raw(),ME_DRIVE_CDS_PAYLOAD);
+      drive=!p&&cdsMatches(v.raw(),ME_DRIVE_CDS_PAYLOAD);
 #endif
       if(p!=park_||drive!=drive_){park_=p;drive_=drive;invalidate();schedule();}return true;}
-    bool onPdc(const bmw::BasicString<unsigned short>&v){char t[160];dash_narrow(v,t,sizeof t);dash_.onPdc(t);const bool p=first_number(t)!=0;if(p!=pdc_){
+    bool onPdc(const bmw::BasicString<unsigned short>&v){char t[160];dash_narrow(v,t,sizeof t);dash_.onPdc(t);const bool p=!pdcClear(v);if(p!=pdc_){
         pdc_=p;
         if(p)dash_.focus(false);
         else if(main()&&focused_==1u&&!dash_.contextBlocked())dash_.focus(true);

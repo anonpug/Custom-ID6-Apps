@@ -7,6 +7,7 @@ HDR = src/methanol_mix.h src/methanol_state.h src/methanol_ui.h
 .PHONY: test check check-pack check-tester clean
 check: test
 	python3 tests/test_methanol_resources.py
+	python3 tests/test_methanol_config.py $(CXX)
 check-tester:
 	node tests/test_methanol_tester.js
 check-pack:
