@@ -11,6 +11,8 @@ check-tester:
 	node tests/test_methanol_tester.js
 check-pack:
 	python3 tests/test_methanol_pack.py
+	$(CC) $(CFLAGS) -UNDEBUG -Isrc tests/qnx_methanol/render.c -o build-me/test-render
+	./build-me/test-render build-me/pack/plugin/MEthanol_screen.pak
 TESTS = build-me/test_mix build-me/test_state build-me/test_properties build-me/test_advanced build-me/test_plugin
 test: $(TESTS)
 	@set -e; for t in $(TESTS); do ./$$t; done

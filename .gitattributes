@@ -1,2 +1,3 @@
 source/native/plugin/savediag-snapshot.sh text eol=lf
 source/native/build-methanol.sh text eol=lf
+source/native/tests/qnx_methanol/link.sh text eol=lf
