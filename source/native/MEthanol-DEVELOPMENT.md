@@ -77,4 +77,43 @@ node tools/test_android_shim.js
 node --check web/app.js
 ```
 
-The QNX build stops at the required `ME_CONFIG_HEADER` guard. The reviewed configuration, QNX toolchain, private frameworks and vehicle tests are still required.
+## Private input and ARM compatibility checks
+
+Run from `source/native`. The Python builder works with Windows or Linux host paths. The shell entry point delegates to the same builder using `PYTHON` or `python3`. Install `pyelftools` in that interpreter. Set `NBTEVO_FRAMEWORKS_DIR` to the absolute private directory containing the two BMW frameworks. Set `NBTEVO_RUNTIME_DIR` to the directory containing all three runtime overrides if using captured runtimes. Both variables can point to the same directory. Without overrides, the linker uses the SDP runtimes.
+
+```sh
+python -B tests/test_methanol_build.py
+python tools/build_methanol.py --check-inputs --firmware NBTevo_P18362I
+python tools/build_methanol.py --check-object build-me/combined-check.o --firmware NBTevo_P18362I
+```
+
+Use the actual firmware identifier for each capture. The supplied P18362I pair matched both SHA-256 entries for that profile. ELF checks passed for both frameworks and the captured math, socket and C++ libraries. A different firmware and an incompatible libc++ object were rejected. Both upstream MBoost worker binaries passed the QNX loader check. These results establish file identity and static symbol availability only.
+
+The optional object check above used Zig 0.13 with GNU ARM Linux libstdc++ 12 headers. Set `GNU_HEADERS` to the directory containing `string` and the `arm-linux-gnueabi` subdirectory. This is a compile-only Linux experiment using synthetic test constants. Never use its objects or definitions in a QNX build.
+
+```sh
+set -e
+mkdir -p build-me
+for unit in gauge_core methanol_mix methanol_state methanol_ui collector dash_screen diag_link; do
+  zig cc -target arm-linux-gnueabi -mcpu=cortex_a9 -std=c99 -O2 -fPIC -Wall -Wextra -Werror -c -Isrc src/$unit.c -o build-me/arm-$unit.o
+done
+arm_check() {
+  zig c++ -target arm-linux-gnueabi -mcpu=cortex_a9 -nostdinc++ -isystem "$GNU_HEADERS" -isystem "$GNU_HEADERS/arm-linux-gnueabi" -D_GLIBCXX_USE_CXX11_ABI=0 -std=gnu++98 -O2 -fPIC -fno-exceptions -fno-strict-aliasing -Wall -Wextra -Werror -c -Isrc -Isdk '-DME_PARK_CDS_PAYLOAD="host-park"' -DME_COLLECTOR_PORT=61001 -DME_SCREEN_CONTROL_PORT=61002 -DME_SCREEN_STATUS_PORT=61003 -DME_SCREEN_SURFACE=0 "$@" src/methanol.cpp
+}
+arm_check -o build-me/gnu-check.o
+arm_check -o build-me/gnu-drive.o '-DME_DRIVE_CDS_PAYLOAD="host-drive"' -DME_ENABLE_CDS_CAPACITY=1
+zig cc -target arm-linux-gnueabi -nostdlib -r build-me/gnu-check.o build-me/arm-gauge_core.o build-me/arm-methanol_mix.o build-me/arm-methanol_state.o build-me/arm-methanol_ui.o -o build-me/combined-check.o
+python tools/build_methanol.py --check-object build-me/gnu-drive.o
+python tools/build_methanol.py --check-object build-me/combined-check.o
+```
+
+All 49 BMW imports matched in both configurations. The default libc++ version of `getCapabilities` did not match the framework's legacy GNU string ABI. The QNX audio source requires the SDP's `sys/asoundlib.h` and cannot be built with these Linux headers.
+
+For the development build, set `QNX_HOST`, `QNX_TARGET`, `QNX_CONFIGURATION` for licensed SDP 6.5 and `ME_CONFIG_HEADER` to the absolute path of the reviewed configuration. It needs the verified Park payload, three reserved UDP ports and a nonzero reserved screen surface. Keep the optional Drive and capacity inputs disabled until verified.
+
+```sh
+python tools/build_methanol.py --firmware NBTevo_P18362I
+python tests/test_methanol_pack.py
+```
+
+The first command stopped before compilation because qcc and the reviewed header were unavailable. A successful build would write three development binaries under `out/methanol-dev` after ELF checks. The second command passed and regenerated the separate full-screen resources under `build-me/pack/plugin`. Never replace the shared accent map with the test map. Target linking, parked lifecycle testing, framework ABI behavior, controller and camera checks, sensor validation and installer review remain open.
