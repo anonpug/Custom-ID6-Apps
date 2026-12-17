@@ -12,6 +12,52 @@ import build_methanol as builder
 
 
 class BuildTests(unittest.TestCase):
+    def test_linked_checks_each_workers_own_providers(self):
+        paths = [Path(name) for name in ("plugin", "collector", "screen")]
+        root = Path("private")
+        def inspect(path, kind="ET_DYN", soname=None, dependencies=None):
+            if dependencies is None:
+                return set(), {"read"} if soname == "libc.so.3" else {"cos"}
+            dependencies.add("libc.so.3")
+            if path != paths[2]:
+                dependencies.add("libm.so.2")
+            return {"read", "cos"}, set()
+        with patch.object(builder, "check_plugin"), patch.object(builder, "inspect", side_effect=inspect):
+            with self.assertRaisesRegex(ValueError, "screen: missing direct imports: cos"):
+                builder.check_linked(paths, root, root, set())
+            with self.assertRaisesRegex(ValueError, "distinct"):
+                builder.check_linked([paths[0], paths[1], paths[1]], root, root, set())
+
+    def test_linked_rejects_unreviewed_library_paths(self):
+        paths = [Path(name) for name in ("plugin", "collector", "screen")]
+        def inspect(path, kind, dependencies):
+            dependencies.update({"libc.so.3", "../other.so"})
+            return {"read"}, set()
+        with patch.object(builder, "check_plugin"), patch.object(builder, "inspect", side_effect=inspect):
+            with self.assertRaisesRegex(ValueError, "unexpected direct dependency"):
+                builder.check_linked(paths, Path("."), Path("."), set())
+
+    def test_compiler_probe_needs_no_vehicle_files(self):
+        with self.assertRaisesRegex(ValueError, "Missing QNX compiler"):
+            builder.check_compiler(None)
+        def compile_probe(args, cwd, check):
+            self.assertTrue(check)
+            self.assertIn("_NTO_VERSION != 650", (cwd / "probe.c").read_text())
+            self.assertIn("__GNUC_PATCHLEVEL__ != 2", (cwd / "probe.cpp").read_text())
+        with patch("builtins.print"), patch.object(builder.subprocess, "run", side_effect=compile_probe) as run, \
+                patch.object(builder, "inspect") as inspect:
+            builder.check_compiler("qcc")
+            self.assertEqual([c.args[0][1] for c in run.call_args_list],
+                             ["-V4.4.2,gcc_ntoarmv7le", "-V4.4.2,gcc_ntoarmv7le_gpp"])
+            self.assertEqual([c.args[1] for c in inspect.call_args_list], ["ET_REL", "ET_EXEC"])
+            self.assertFalse(run.call_args.kwargs["cwd"].exists())
+
+    def test_compiler_probe_rejects_wrong_loader(self):
+        with patch.object(builder.subprocess, "run"), \
+                patch.object(builder, "inspect", side_effect=[None, ValueError("unexpected QNX loader")]):
+            with self.assertRaisesRegex(ValueError, "unexpected QNX loader"):
+                builder.check_compiler("qcc")
+
     def test_profiles_require_an_eligible_pair(self):
         profiles = {"a": {"app": "1", "core": "2"},
                     "b": {"app": "3", "core": "4", "capture_only": True}}

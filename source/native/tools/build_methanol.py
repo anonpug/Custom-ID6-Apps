@@ -20,15 +20,16 @@ RUNTIME = {"libm.so": "libm.so.2", "libsocket.so": "libsocket.so.3", "libstdc++.
 PLUGIN = "libMEthanol.so"
 
 
-def inspect(path, kind="ET_DYN", soname=None):
+def inspect(path, kind="ET_DYN", soname=None, *, dependencies=None):
     with path.open("rb") as stream:
         elf = ELFFile(stream)
         flags = elf["e_flags"]
         if (elf.elfclass != 32 or not elf.little_endian or elf["e_machine"] != "EM_ARM"
                 or elf["e_type"] != kind or flags >> 24 != 5 or flags & 0x400):
             raise ValueError(f"{path.name}: expected little-endian ARM EABI5 {kind} without hard-float ABI")
+        # Some QNX runtime captures retain loadable segments and QNX_info only.
+        dyn = next((s for s in elf.iter_segments() if s["p_type"] == "PT_DYNAMIC"), None)
         if soname:
-            dyn = elf.get_section_by_name(".dynamic")
             if not dyn or [t.soname for t in dyn.iter_tags("DT_SONAME")] != [soname]:
                 raise ValueError(f"{path.name}: unexpected SONAME, expected {soname}")
             if soname == PLUGIN:
@@ -39,18 +40,50 @@ def inspect(path, kind="ET_DYN", soname=None):
             loaders = [s.get_interp_name() for s in elf.iter_segments() if s["p_type"] == "PT_INTERP"]
             if loaders != ["/usr/lib/ldqnx.so.2"]:
                 raise ValueError(f"{path.name}: unexpected QNX loader")
+        if dependencies is not None:
+            if not dyn:
+                raise ValueError(f"{path.name}: missing dynamic segment")
+            dependencies.update(t.needed for t in dyn.iter_tags("DT_NEEDED"))
         table = elf.get_section_by_name(".symtab" if kind == "ET_REL" else ".dynsym")
+        if table is None and kind != "ET_REL":
+            table = dyn
         if not table:
             raise ValueError(f"{path.name}: missing symbol table")
         imports, exports = set(), set()
         for s in table.iter_symbols():
             if s["st_shndx"] == "SHN_UNDEF":
-                if "bmw" in s.name:
+                if dependencies is not None and s["st_info"]["bind"] == "STB_GLOBAL":
+                    imports.add(s.name)
+                elif dependencies is None and "bmw" in s.name:
                     imports.add(s.name)
             elif (s["st_info"]["bind"] in ("STB_GLOBAL", "STB_WEAK")
                   and s["st_other"]["visibility"] in ("STV_DEFAULT", "STV_PROTECTED")):
                 exports.add(s.name)
         return imports, exports
+
+
+def check_linked(paths, frameworks, runtime, exports):
+    """Check the three binaries against their direct providers without executing them."""
+    if len({path.resolve() for path in paths}) != 3:
+        raise ValueError("Supply three distinct binaries")
+    check_plugin(paths[0], exports)
+    providers = {name: frameworks / name for name in FRAMEWORKS}
+    providers.update({name: runtime / name for name in (*RUNTIME.values(), "libc.so.3")})
+    symbols = {}
+    for i, path in enumerate(paths):
+        needed = set()
+        imports, _ = inspect(path, "ET_EXEC" if i else "ET_DYN", dependencies=needed)
+        if not imports or "libc.so.3" not in needed:
+            raise ValueError(f"{path.name}: expected dynamic QNX imports")
+        for name in sorted(needed):
+            if name not in providers:
+                raise ValueError(f"{path.name}: unexpected direct dependency {name}")
+            if name not in symbols:
+                symbols[name] = inspect(providers[name], soname=name)[1]
+        missing = imports.difference(*(symbols[name] for name in needed))
+        if missing:
+            raise ValueError(f"{path.name}: missing direct imports: " + ", ".join(sorted(missing)))
+        print(f"{path.name}: {len(imports)} required imports matched by name (static check only)")
 
 
 def match_profiles(profiles, app, core):
@@ -98,6 +131,41 @@ def compiler():
     return shutil.which("qcc")
 
 
+def drivers(qcc):
+    common = ["-Wall", "-Wextra", "-Werror", "-Isrc", "-O2"]
+    c = [qcc, "-V4.4.2,gcc_ntoarmv7le", "-Wc,-std=c99", *common]
+    cpp = [qcc, "-V4.4.2,gcc_ntoarmv7le_gpp", "-lang-c++", "-Wc,-std=gnu++98",
+           *common, "-Isdk", "-fno-strict-aliasing", "-fno-exceptions", "-fPIC"]
+    return c, cpp
+
+
+def check_compiler(qcc):
+    if not qcc:
+        raise ValueError("Missing QNX compiler (qcc). Set QNX_HOST and QNX_TARGET for licensed SDP 6.5")
+    guard = """#include <sys/neutrino.h>
+#if _NTO_VERSION != 650 || !defined(__QNXNTO__) || !defined(__arm__) || defined(__clang__) || \\
+    __GNUC__ != 4 || __GNUC_MINOR__ != 4 || __GNUC_PATCHLEVEL__ != 2
+#error Expected QNX SDP 6.5 ARM GCC 4.4.2
+#endif
+"""
+    c, cpp = drivers(qcc)
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        (work / "probe.c").write_text(guard + "int me_probe(void) { return 0; }\n", encoding="ascii")
+        (work / "probe.cpp").write_text(guard + """#include <string>
+extern "C" int me_probe(void);
+int main(int argc, char **argv) {
+    return argc && !std::string(argv[0]).empty() ? me_probe() : 1;
+}
+""", encoding="ascii")
+        subprocess.run([*c, "-c", "probe.c", "-o", "probe.o"], cwd=work, check=True)
+        inspect(work / "probe.o", "ET_REL")
+        subprocess.run([*cpp, "probe.cpp", "probe.o", "-lm", "-lsocket", "-o", "probe"],
+                       cwd=work, check=True)
+        inspect(work / "probe", "ET_EXEC")
+    print("QNX SDP 6.5 ARM GCC 4.4.2 C/C++ compile, link and loader checks passed")
+
+
 def build(qcc, header, frameworks, runtime, use_runtime, exports):
     out = Path("out/methanol-dev")
     out.mkdir(parents=True, exist_ok=True)
@@ -110,10 +178,7 @@ def build(qcc, header, frameworks, runtime, use_runtime, exports):
         if use_runtime:
             for link, name in RUNTIME.items():
                 shutil.copyfile(runtime / name, work / link)
-        common = ["-Wall", "-Wextra", "-Werror", "-Isrc", "-O2"]
-        c = [qcc, "-V4.4.2,gcc_ntoarmv7le", "-Wc,-std=c99", *common]
-        cpp = [qcc, "-V4.4.2,gcc_ntoarmv7le_gpp", "-lang-c++", "-Wc,-std=gnu++98",
-               *common, "-Isdk", "-fno-strict-aliasing", "-fno-exceptions", "-fPIC"]
+        c, cpp = drivers(qcc)
         link = ["-L" + work.as_posix(), "-lm", "-lsocket"]
         objects = []
         for unit in ("gauge_core", "methanol_mix", "methanol_state", "methanol_ui"):
@@ -142,14 +207,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check-inputs", action="store_true")
+    mode.add_argument("--check-compiler", action="store_true", help="Probe SDP without private BMW inputs")
+    mode.add_argument("--check-linked", type=Path, nargs=3, metavar=("PLUGIN", "COLLECTOR", "SCREEN"),
+                      help="Check direct imports against a full private runtime including libc.so.3")
     mode.add_argument("--check-object", type=Path, help="Check BMW imports of an ARM object without linking")
     parser.add_argument("--firmware", help="Require this exact installer profile")
     args = parser.parse_args()
+    if args.check_compiler:
+        if args.firmware:
+            parser.error("--check-compiler does not validate firmware. Use --check-inputs --firmware instead")
+        check_compiler(compiler())
+        return
     obj = args.check_object.resolve() if args.check_object else None
     frameworks = Path(os.environ.get("NBTEVO_FRAMEWORKS_DIR", ROOT / "frameworks")).resolve()
     runtime = Path(os.environ.get("NBTEVO_RUNTIME_DIR", ROOT / "runtime")).resolve()
     exports, use_runtime = check_inputs(frameworks, runtime, args.firmware)
-    if obj:
+    if args.check_linked:
+        check_linked(args.check_linked, frameworks, runtime, exports)
+    elif obj:
         check_plugin(obj, exports, relocatable=True)
     elif not args.check_inputs:
         qcc = compiler()
@@ -162,6 +237,7 @@ def main():
         if errors:
             raise ValueError("\n".join(errors))
         os.chdir(ROOT)
+        check_compiler(qcc)
         build(qcc, header, frameworks, runtime, use_runtime, exports)
 
 
