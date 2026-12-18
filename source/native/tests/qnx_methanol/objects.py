@@ -43,7 +43,7 @@ def main():
                 raise ValueError(f"Check ARM alignment for {obj.name}")
 
     for unit in ("gauge_core", "methanol_mix", "methanol_state", "methanol_ui",
-                 "collector", "boost_tone", "dash_screen", "diag_link"):
+                 "collector", "boost_tone", "dash_screen", "memory_buttons", "diag_link"):
         compile_one(cc, f"src/{unit}.c", unit)
     for path in sorted((NATIVE / "src/most").glob("*.c")):
         compile_one(cc, path, path.stem)

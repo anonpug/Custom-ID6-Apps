@@ -77,6 +77,26 @@ class BuildTests(unittest.TestCase):
                 builder.check_plugin(Path("test.o"), set(), relocatable=True)
             builder.check_plugin(Path("test.o"), {symbol}, relocatable=True)
 
+    def test_screen_links_memory_button_dependencies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            for name in builder.FRAMEWORKS:
+                (root / name).touch()
+            before = Path.cwd()
+            try:
+                os.chdir(root)
+                def compile_unit(command, check):
+                    Path(command[command.index("-o") + 1]).touch()
+                with patch.object(builder, "ROOT", root), patch.object(builder, "check_plugin"), \
+                        patch.object(builder, "inspect"), \
+                        patch.object(builder.subprocess, "run", side_effect=compile_unit) as run:
+                    builder.build("qcc", root / "config.h", root, root, False, set())
+                screen, = [c.args[0] for c in run.call_args_list if "src/dash_screen.c" in c.args[0]]
+                for source in ("src/memory_buttons.c", "src/most/dsi_client.c", "src/most/dsi_bind.c"):
+                    self.assertEqual(screen.count(source), 1)
+            finally:
+                os.chdir(before)
+
     def test_failed_link_preserves_previous_outputs_and_removes_private_inputs(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve() / "project with spaces"

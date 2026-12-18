@@ -195,7 +195,8 @@ def build(qcc, header, frameworks, runtime, use_runtime, exports):
         subprocess.run([*c, "src/collector.c", "src/boost_tone.c", objects[0], "src/diag_link.c",
                         *sorted(p.as_posix() for p in Path("src/most").glob("*.c")),
                         *link, "-o", collector.as_posix()], check=True)
-        subprocess.run([*c, "src/dash_screen.c", link[0], "-lsocket", "-o", screen.as_posix()], check=True)
+        subprocess.run([*c, "src/dash_screen.c", "src/memory_buttons.c", "src/most/dsi_client.c",
+                        "src/most/dsi_bind.c", link[0], "-lsocket", "-o", screen.as_posix()], check=True)
         for worker in (collector, screen):
             inspect(worker, "ET_EXEC")
         for binary in (plugin, collector, screen):

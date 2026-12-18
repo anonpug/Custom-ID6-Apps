@@ -18,7 +18,7 @@ program mepeer peer.o gauge_core.o eabi.o libm.so.2 libsocket.so.3
 program menative native.o gauge_core.o methanol_mix.o methanol_state.o eabi.o libm.so.2 libsocket.so.3
 program mecollect collector.o gauge_core.o boost_tone.o diag_link.o dsi_bind.o dsi_client.o \
     most_proto.o most_link.o eabi.o libm.so.2 libsocket.so.3
-program mescreen dash_screen.o eabi.o libsocket.so.3
+program mescreen dash_screen.o memory_buttons.o dsi_client.o dsi_bind.o eabi.o libsocket.so.3
 # Keep both C++ runtimes resident in the test HOST. Reversing this order crashed
 # even the empty control at exit. Do not change the plugin's dependencies.
 for name in base reference meprobe; do
