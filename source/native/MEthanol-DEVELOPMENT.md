@@ -6,6 +6,21 @@ Design: read-only MHD+ active ethanol and OBD fuel level, independent manual fal
 
 Release gates: host tests, native QNX compile/link with matching BMW ABI, collision-free port/surface allocation, verified Park/CDS mapping, rotary controller and camera/PDC preemption tests, actual sensor verification, and installer/uninstaller/recovery validation. No vehicle writes or safety interlock bypasses.
 
+## Linux build inputs
+
+From `source/native`, use Python 3 with Pillow and pyelftools (tested with pyelftools 0.32). Install Arial regular and bold locally. The font lookup checks `private/fonts`, `~/.local/share/fonts` and `/usr/share/fonts/truetype/msttcorefonts`. Use `arial.ttf` and `arialbd.ttf` in the private directory. Keep fonts and captured binaries out of commits.
+
+Place the matching App and Core frameworks in `frameworks/`, and the captured math, socket and C++ libraries in `runtime/`. Add `libc.so.3` there for linked import checks. Validate the capture with the firmware-specific command below before building.
+
+For the upstream snapshot at `2043ab9`, use the [v2.0.1 image archives](https://github.com/CalgonDD/Custom-ID6-Apps/releases/download/v2.0.1/ID6-App-Files.zip) from the original project. Verify the outer archive SHA-256 against `02d49dc9f2c86504dea225069c65ee31bc3396a9511f285313483b8afd869e1e`. Extract only `payload/<app>/<app>_ALL_Images.zip` to a separate, flat directory. Keep the tracked screen packs from the checkout.
+
+```sh
+make -f Makefile.methanol check-pack
+python3 tests/test_methanol_accents.py --release-plugin /absolute/path/to/image-archives
+```
+
+These checks generate development artwork and verify the combined map in memory. The QNX build also needs a licensed SDP and a reviewed target configuration.
+
 ## Host validation on 2026-12-16
 
 Windows host with Zig 0.13.0, Python 3.13, Pillow 13, Node 24 and Go 1.27.3. Make and Cygwin were absent, so the test executables were compiled directly. Commands below use shell notation with temporary tool paths omitted. Run from `source/native` with `build-me` present.
