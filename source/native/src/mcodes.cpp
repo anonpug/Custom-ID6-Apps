@@ -375,7 +375,12 @@ class MCodes : public bmw::PluginApp {
     }
     // Only the DME has a description table; its titles name the DME themselves.
     static void describe(const Code& c, char (&out)[kTextSize]) {
-        const char* description=c.addr==0x12u ? dmeDescription(c.dtc) : 0;
+        const char* description=dmeDescription(c.dtc);
+        // A V8's second engine computer (issue 40) uses the same titles; say which one it is.
+        if (description && c.addr==0x13u && !strncmp(description,"DME: ",5)) {
+            snprintf(out,sizeof out,"DME 2: %s",description+5);
+            return;
+        }
         if (description) { snprintf(out,sizeof out,"%s",description); return; }
         char name[16];
         nameOf(c.addr,name);
@@ -521,7 +526,7 @@ class MCodes : public bmw::PluginApp {
                 Module& m=modules_[moduleCount_++];
                 m.addr=addr; m.faults=m.info=0; m.answered=false;
             } else if ((line[0]=='F' || line[0]=='I') && codeCount_<kMaxCodes &&
-                       sscanf(line+1,"%x %6s %x %ld",&addr,dtc,&status,&km)>=3 && addr==0x12u) {
+                       sscanf(line+1,"%x %6s %x %ld",&addr,dtc,&status,&km)>=3 && (addr==0x12u || addr==0x13u)) {
                 // Engine (DME) codes only: the owner's choice (2026-11-18).
                 Code& c=codes_[codeCount_++];
                 c.addr=addr; c.status=status; c.km=line[0]=='F' ? km : -1; c.info=line[0]=='I';
@@ -754,11 +759,9 @@ class MCodes : public bmw::PluginApp {
         if (focused) {
             lastPage_=Page;
             dash_.pageSwitched();   // the context change that follows is this page, not another screen
-            knob_=pageKnob_[Page-100u];   // back on a page: the ring where it was on it
-            if (openedMask_ & (1u<<(Page-100u))) {   // a real open: the knob is on the page's first button
+            knob_=pageKnob_[Page-100u];   // iDrive keeps each page's knob, also when it is opened again (car logs)
+            if (openedMask_ & (1u<<(Page-100u))) {   // a real open
                 openedMask_&=~(1u<<(Page-100u));
-                knob_=Page==100u ? 0u : Page==101u ? 3u : Page==102u ? 7u : Page==103u ? 8u : 9u;
-                pageKnob_[Page-100u]=knob_;
                 if (Page==103u && millivolts_==-2) { batteryReadAt_=hmi_defer_until(batteryReadAt_,nowMs(),kSettleMs); ensureTick(); }
             }
             char event[48];
@@ -766,6 +769,7 @@ class MCodes : public bmw::PluginApp {
             trace_event("MCodes",event);
         }
         dashPages(nowMs(),focused);
+        if (focused) page_=Page;   // BACK to a page iDrive kept shown underneath sends only this
         if (page_!=Page) return true;
         char trace_name[24];
         snprintf(trace_name,sizeof trace_name,"page%u_%s",Page,focused?"focus_in":"focus_out");
