@@ -57,7 +57,7 @@ The following compile-only checks passed against the repository SDK headers. The
 ```sh
 # From source/native
 compile_host() {
-  zig c++ -target x86_64-linux-gnu -std=gnu++98 -Wall -Wextra -Werror -c -Isrc -Isdk '-DME_PARK_CDS_PAYLOAD="host-park"' -DME_COLLECTOR_PORT=61001 -DME_SCREEN_CONTROL_PORT=61002 -DME_SCREEN_STATUS_PORT=61003 -DME_SCREEN_SURFACE=0 "$@" src/methanol.cpp
+  zig c++ -target x86_64-linux-gnu -std=gnu++98 -Wall -Wextra -Werror -c -Isrc -Isdk -DME_COLLECTOR_PORT=61001 -DME_SCREEN_CONTROL_PORT=61002 -DME_SCREEN_STATUS_PORT=61003 -DME_SCREEN_SURFACE=0 "$@" src/methanol.cpp
 }
 compile_host -o build-me/park.o
 compile_host -o build-me/plugin.o '-DME_DRIVE_CDS_PAYLOAD="host-drive"' -DME_ENABLE_CDS_CAPACITY=1
@@ -119,7 +119,7 @@ for unit in gauge_core methanol_mix methanol_state methanol_ui collector dash_sc
   zig cc -target arm-linux-gnueabi -mcpu=cortex_a9 -std=c99 -O2 -fPIC -Wall -Wextra -Werror -c -Isrc src/$unit.c -o build-me/arm-$unit.o
 done
 arm_check() {
-  zig c++ -target arm-linux-gnueabi -mcpu=cortex_a9 -nostdinc++ -isystem "$GNU_HEADERS" -isystem "$GNU_HEADERS/arm-linux-gnueabi" -D_GLIBCXX_USE_CXX11_ABI=0 -std=gnu++98 -O2 -fPIC -fno-exceptions -fno-strict-aliasing -Wall -Wextra -Werror -c -Isrc -Isdk '-DME_PARK_CDS_PAYLOAD="host-park"' -DME_COLLECTOR_PORT=61001 -DME_SCREEN_CONTROL_PORT=61002 -DME_SCREEN_STATUS_PORT=61003 -DME_SCREEN_SURFACE=0 "$@" src/methanol.cpp
+  zig c++ -target arm-linux-gnueabi -mcpu=cortex_a9 -nostdinc++ -isystem "$GNU_HEADERS" -isystem "$GNU_HEADERS/arm-linux-gnueabi" -D_GLIBCXX_USE_CXX11_ABI=0 -std=gnu++98 -O2 -fPIC -fno-exceptions -fno-strict-aliasing -Wall -Wextra -Werror -c -Isrc -Isdk -DME_COLLECTOR_PORT=61001 -DME_SCREEN_CONTROL_PORT=61002 -DME_SCREEN_STATUS_PORT=61003 -DME_SCREEN_SURFACE=0 "$@" src/methanol.cpp
 }
 arm_check -o build-me/gnu-check.o
 arm_check -o build-me/gnu-drive.o '-DME_DRIVE_CDS_PAYLOAD="host-drive"' -DME_ENABLE_CDS_CAPACITY=1
@@ -130,7 +130,7 @@ python tools/build_methanol.py --check-object build-me/combined-check.o
 
 All 49 BMW imports matched in both configurations. The default libc++ version of `getCapabilities` did not match the framework's legacy GNU string ABI. The QNX audio source requires the SDP's `sys/asoundlib.h` and cannot be built with these Linux headers.
 
-For the development build, set `QNX_HOST`, `QNX_TARGET`, `QNX_CONFIGURATION` for licensed SDP 6.5 and `ME_CONFIG_HEADER` to the absolute path of the reviewed configuration. It needs the verified Park payload, three reserved UDP ports and a nonzero reserved screen surface. Keep the optional Drive and capacity inputs disabled until verified.
+For the development build, set `QNX_HOST`, `QNX_TARGET`, `QNX_CONFIGURATION` for licensed SDP 6.5 and `ME_CONFIG_HEADER` to the absolute path of the reviewed configuration. It needs three reserved UDP ports and a nonzero reserved screen surface. Verify the transmission Park reply, zero speed and pipe availability on each target before deployment. Keep the optional Drive and capacity inputs disabled until verified.
 
 ```sh
 python tools/build_methanol.py --firmware NBTevo_P18362I

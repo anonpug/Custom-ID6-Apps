@@ -60,6 +60,16 @@ extern "C" int main() {
     app.context(true,false,true,false,false,53002);
     CHECK(!app.state.ethanol.valid && !app.wantsWorker());
     CHECK(waitExit(app,54000));
+    app.monitorPark();
+    app.context(true,true,false,false,false,58000);
+    app.tick(60000);
+    CHECK(app.needs_reap()&&!app.verified(60000));
+    for(unsigned i=0;i<50&&!app.readPark(60002);++i)usleep(10000);
+    CHECK(app.verified(60002));
+    CHECK(!app.readPark(61201));
+    app.shutdown();
+    CHECK(waitExit(app,62000));
+    puts("MEthanol private Park pipe and expiry passed");
     puts("MEthanol worker recovery passed");
     return 0;
 }

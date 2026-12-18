@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* A short-lived process for the isolated QNX lifecycle test. No diagnostics. */
 #include "gauge_core.h"
+#include "methanol_park.h"
 #include <arpa/inet.h>
 #include <signal.h>
 #include <stdlib.h>
@@ -12,6 +13,12 @@ static volatile sig_atomic_t stopped;
 static void finish(int sig) { (void)sig; stopped=1; }
 
 int main(int argc, char **argv) {
+    if(argc==9 && !strcmp(argv[8],"--me-park")){
+        me_park_report r={60001,ME_PARK_MAGIC,1};
+        if(write(1,&r,sizeof r)!=(ssize_t)sizeof r)return 5;
+        usleep(700000);
+        return 0;
+    }
     if(argc!=8 || strcmp(argv[1],"--host") || *argv[2] || strcmp(argv[3],"--session") ||
        strcmp(argv[4],"--signals") || strcmp(argv[6],"--udp-port") || strcmp(argv[7],"61001"))return 1;
     unsigned mask=(unsigned)strtoul(argv[5],NULL,10);

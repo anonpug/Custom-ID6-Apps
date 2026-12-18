@@ -18,6 +18,8 @@ def validate(log, host_frames):
         statuses = re.findall(r"Process \d+ \(" + name + r"\) exited status=(\d+)\.", run)
         if statuses != [expected]:
             raise ValueError(f"{name}: expected one exit {expected}, got {statuses}")
+    if run.count("MEthanol private Park pipe and expiry passed") != 1:
+        raise ValueError("Missing private Park status check")
     if run.count("MEthanol worker recovery passed") != 1:
         raise ValueError("Missing worker recovery check")
     for app in ("MBoost", "MEthanol"):

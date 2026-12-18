@@ -1,4 +1,5 @@
 #include "methanol_ui.h"
+#include "methanol_park.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -6,7 +7,39 @@
 static me_sample sample(double v,uint64_t t){me_sample s={v,t,1};return s;}
 static void start(me_state *s){me_init(s);me_context(s,1,1,1,0,100);{me_prefs p=s->prefs;p.capacity=60;assert(me_update_prefs(s,&p));}}
 static void feed(me_state *s,uint64_t t){me_samples(s,t,t,sample(30,t),sample(30,t));}
-int main(void){me_state s;me_prefs p,q;me_view v;me_ui ui;unsigned char d[ME_PREF_BYTES];unsigned k;start(&s);
+static void test_vehicle_inputs(void){
+ const unsigned char park[]={0x62,0xda,0x2e,0,6}, other[]={0x62,0xda,0x2e,0,5};
+ const unsigned char stopped[]={0x41,0x0d,0},moving[]={0x41,0x0d,1};
+ assert(me_park_reply(park,5)&&!me_park_reply(other,5)&&!me_park_reply(park,4));
+ assert(me_stopped_reply(stopped,3)&&!me_stopped_reply(moving,3)&&!me_stopped_reply(stopped,-1));
+ assert(!me_park_fresh(0,1)&&!me_park_fresh(2,1)&&!me_park_fresh(1,1201));
+ const char *fuel="{\"fuel\":{\"range\":512,\"reserve\":0,\"tanklevel\":45}}";
+ me_state s;start(&s);feed(&s,200);
+ assert(me_confirm(&s,1,1,1,200));
+ me_idrive_fuel(&s,201,fuel);
+ me_view v=me_get(&s,201);
+ assert(v.from_idrive&&v.remaining==45&&!s.tank_confirmed);
+ assert(me_confirm(&s,1,1,1,201));
+ me_samples(&s,300,300,sample(30,300),sample(50,300));
+ assert(s.tank_confirmed&&me_get(&s,300).input.remaining==45);
+ me_idrive_fuel(&s,301,"{\"fuel\":{\"range\":0,\"reserve\":0,\"tanklevel\":0}}");
+ assert(!s.tank_confirmed&&me_get(&s,301).remaining==30);
+ me_idrive_fuel(&s,302,fuel);
+ assert(me_confirm(&s,1,1,1,302));
+ feed(&s,15301);
+ assert(me_get(&s,15301).from_idrive);
+ assert(!me_get(&s,15302).from_idrive&&!me_lock(&s,15302));
+ me_expire_live(&s,15302);assert(!s.tank_confirmed);
+ me_idrive_fuel(&s,15303,"{\"fuel\":{\"range\":0,\"reserve\":0,\"tanklevel\":65}}");
+ assert(me_get(&s,15303).remaining==18);
+ me_prefs p=s.prefs;p.level_manual=1;assert(me_update_prefs(&s,&p));
+ assert(me_manual(&s,0,10));me_idrive_fuel(&s,15304,fuel);
+ assert(me_get(&s,15304).remaining==10);
+ p.level_manual=0;assert(me_update_prefs(&s,&p));
+ me_idrive_fuel(&s,15305,fuel);me_context(&s,1,1,0,0,15306);
+ assert(!s.idrive.valid&&!me_confirm(&s,1,1,1,15306));
+}
+int main(void){test_vehicle_inputs();me_state s;me_prefs p,q;me_view v;me_ui ui;unsigned char d[ME_PREF_BYTES];unsigned k;start(&s);
  assert(me_get(&s,100).phase==ME_WAITING);assert(!me_confirm(&s,1,1,1,100));feed(&s,200);assert(me_get(&s,200).phase==ME_CONFIRM_ETHANOL);
  assert(me_confirm(&s,1,0,0,200));assert(me_get(&s,200).phase==ME_CONFIRM_PUMP);assert(me_confirm(&s,1,1,0,200));assert(me_get(&s,200).phase==ME_CONFIRM_TANK);
  assert(me_confirm(&s,1,1,1,200));v=me_get(&s,200);assert(v.phase==ME_READY);assert(fabs(v.result.gas+v.result.flex+v.remaining-s.prefs.capacity)<1e-9);

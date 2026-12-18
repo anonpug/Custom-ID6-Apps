@@ -11,6 +11,7 @@ HmiTestWrite hmi_test_writes[4096];
 unsigned hmi_test_write_count=0;
 static uint64_t bd_mono_ms(){return hmi_test_now;}
 static me_state *state;
+static bool stationary;
 static unsigned saves, ticks, ring, incoming;
 
 #define METHANOL_NATIVE_H
@@ -18,6 +19,10 @@ class MEthanolNative {
 public:
     me_state state;
     MEthanolNative(const char*,const char*,unsigned){me_init(&state);::state=&state;}
+    void monitorPark(){}
+    void invalidatePark(uint64_t){stationary=false;}
+    bool readPark(uint64_t)const{return stationary;}
+    bool verified(uint64_t)const{return stationary;}
     void init(){}
     void shutdown(){}
     void context(bool v,bool f,bool p,bool d,bool b,uint64_t now){me_context_mode(&state,v,f,p,d,b,now);}
@@ -45,6 +50,7 @@ public:
     void pageHidden(){}
     void pageSwitched(){}
     void settings(bool){}
+    bool reversing()const{return false;}
     void onGear(const char*){}
     void onPdc(const char*){}
     void onContext(const char* s){blocked=!strcmp(s,"outside");}
@@ -64,8 +70,8 @@ struct HmiTraceCall {HmiTraceCall(const char*,const char*,void*,unsigned,bool){}
 template<class T>static void trace_update(bmw::PluginApp *app,const char*,unsigned id,const T& v){
     app->updateModel(id,v);
 }
-// Replay the Park envelope from the dashboard tests. Ports and Drive are synthetic.
-#define ME_PARK_CDS_PAYLOAD "{\"gear\":3}"
+// A gear notification alone must never grant Park.
+#define TEST_GEAR_EVENT "{\"gear\":3}"
 #define ME_DRIVE_CDS_PAYLOAD "host-drive"
 #define ME_COLLECTOR_PORT 61001
 #define ME_SCREEN_CONTROL_PORT 61002
@@ -83,46 +89,52 @@ int main(){
     assert(app.onInit());
     app.event(100,11,true);app.event(100,1,true);app.advance(10100);
     app.event(0,1000,false);app.advance(10200);assert(state->prefs.target==40);
-    assert(app.cds("driving.gear",ME_PARK_CDS_PAYLOAD)&&app.cds("sensors.PDCStatus","{\"PDCStatus\":2}"));
-    assert(state->parked&&!state->blocked);
+    assert(app.cds("driving.gear",TEST_GEAR_EVENT)&&app.cds("sensors.PDCStatus","{\"PDCStatus\":2}"));
+    assert(!state->parked&&!state->blocked);
+    app.event(0,1000,false);
+    assert(app.cds("sensors.fuel","{\"fuel\":{\"range\":512,\"reserve\":0,\"tanklevel\":45}}"));
+    assert(!me_get(state,hmi_test_now).has_level);
+    stationary=true;app.advance(10300);assert(state->parked);
     app.cds("driving.gear","{\"gear\":3}extra");assert(!state->parked&&!state->drive_view);
-    app.cds("driving.gear",ME_PARK_CDS_PAYLOAD);assert(state->parked);
+    app.cds("driving.gear",TEST_GEAR_EVENT);assert(!state->parked);stationary=true;app.advance(10400);assert(state->parked);
     app.event(0,1000,false);
     app.cds("sensors.PDCStatus","{\"PDCStatus\":1}");assert(state->blocked);
     app.cds("driving.gear","{\"gear\":2}");assert(!state->parked);
     app.cds("sensors.PDCStatus","{\"PDCStatus\":2}");assert(!state->blocked);
     app.event(0,1000,false);
-    app.cds("driving.gear",ME_PARK_CDS_PAYLOAD);
+    app.cds("driving.gear",TEST_GEAR_EVENT);
+    stationary=true;app.advance(10500);
     const char *invalid[]={"", "{\"PDCStatus\":3}", "{\"error\":0}", "{\"PDCStatus\":2}x", "-0"};
     for(unsigned i=0;i<sizeof invalid/sizeof invalid[0];++i){
         app.cds("sensors.PDCStatus",invalid[i]);assert(state->blocked);
         app.cds("sensors.PDCStatus","{\"PDCStatus\":0}");assert(!state->blocked);
     }
-    app.event(0,1104,false);app.advance(10300);assert(ring==354);
+    app.event(0,1104,false);app.advance(10700);assert(ring==354);
     assert(state->prefs.target==40);
     app.event(0,1000,false); // canceled when Plan takes focus before dispatch
     app.event(521,11,true);app.event(521,1,true);
     app.event(0,1008,false);app.event(100,1,false);app.event(100,11,false);
     app.event(0,1004,false); // wrong page
-    app.advance(10400);assert(state->prefs.target==41&&!saves&&!hmi_test_write_count);
-    app.advance(12000);assert(saves==1&&hmi_test_write_count==4);
+    app.advance(10800);assert(state->prefs.target==41&&!saves&&!hmi_test_write_count);
+    app.advance(12400);assert(saves==1&&hmi_test_write_count==4);
     for(unsigned i=0;i<6;i++)app.event(0,1008,false);
-    app.advance(12100);assert(state->prefs.target==45);
-    app.cds("sensors.PDCStatus","1");app.advance(12200);
+    app.advance(12500);assert(state->prefs.target==45);
+    app.cds("sensors.PDCStatus","1");app.advance(12600);
     assert(state->blocked&&state->prefs.target==45);
     app.cds("sensors.PDCStatus","0");app.event(0,1008,false);
     app.cds("hmi.graphicalContext","outside");app.event(0,1008,false);
-    app.advance(12300);assert(state->blocked&&state->prefs.target==45);
+    app.advance(12700);assert(state->blocked&&state->prefs.target==45);
     app.event(521,1,false);app.event(521,11,false);
     app.event(100,11,true);app.event(100,1,true);
     app.cds("driving.gear","host-drive");assert(state->drive_view);
-    app.event(0,1000,false);app.advance(12400);assert(state->prefs.target==45);
+    app.event(0,1000,false);app.advance(12800);assert(state->prefs.target==45);
     app.cds("hmi.graphicalContext","changed");assert(!state->drive_view);
     app.cds("sensors.PDCStatus","1");app.cds("sensors.PDCStatus","0");
     assert(!state->drive_view);
     app.event(100,1,true);assert(state->drive_view);
     // A page must publish only its own models and stop writing when stable.
-    app.cds("driving.gear",ME_PARK_CDS_PAYLOAD);
+    app.cds("driving.gear",TEST_GEAR_EVENT);
+    stationary=true;app.advance(13100);
     app.event(100,11,false);
     const unsigned pages[]={520,522,523,524,525,526,527,528};
     const unsigned counts[]={1,4,5,4,3,3,1,14};
@@ -144,6 +156,9 @@ int main(){
     }
     app.event(523,11,true);app.event(523,1,true);
     state->prefs.capacity=60;
+    assert(app.cds("sensors.fuel","{\"fuel\":{\"range\":512,\"reserve\":0,\"tanklevel\":45}}"));
+    assert(me_get(state,hmi_test_now).from_idrive);
+    app.cds("sensors.fuel","{}");assert(!me_get(state,hmi_test_now).from_idrive);
     incoming=30;app.advance(hmi_test_now+100);
     app.event(0,1024,false);incoming=31;app.advance(hmi_test_now+100);
     assert(!state->active_confirmed);
@@ -159,6 +174,12 @@ int main(){
     app.event(521,11,true);app.event(521,1,true);
     app.event(0,1005,false);incoming=32;app.advance(hmi_test_now+100);
     assert(!state->locked&&!state->active_confirmed&&!state->prefs.history_count);
+    app.event(0,1008,false);
+    double previous=state->prefs.target;
+    stationary=false;app.advance(hmi_test_now+100);
+    assert(!state->parked&&!state->drive_view&&state->prefs.target==previous);
+    stationary=true;app.advance(hmi_test_now+100);
+    assert(state->parked&&!state->tank_confirmed);
     // Alternate focus-first and visibility-first handoffs under controller load.
     // No queued action may cross a handoff or camera interruption.
     app.event(523,11,false);app.event(521,11,false);

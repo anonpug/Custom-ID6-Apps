@@ -24,7 +24,7 @@ assets:
 build:
 	mkdir -p build/state
 
-build/mboost-collector: src/collector.c $(CORE) $(TRANSPORT) $(HEADERS) | build
+build/mboost-collector: src/collector.c src/methanol_park.h $(CORE) $(TRANSPORT) $(HEADERS) | build
 	$(CC) $(CFLAGS) -Isrc $(filter %.c,$^) -lm -o $@
 
 build/mshift-worker: src/collector.c $(CORE) $(TRANSPORT) $(HEADERS) | build

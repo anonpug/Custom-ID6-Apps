@@ -3,7 +3,7 @@ CXX ?= c++
 CXXFLAGS ?= -O2 -std=gnu++98 -Wall -Wextra -Werror
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -pedantic
 SRC = src/methanol_mix.c src/methanol_state.c src/methanol_ui.c
-HDR = src/methanol_mix.h src/methanol_state.h src/methanol_ui.h
+HDR = src/methanol_park.h src/methanol_mix.h src/methanol_state.h src/methanol_ui.h
 .PHONY: test check check-pack check-tester clean
 check: test
 	python3 tests/test_methanol_resources.py
@@ -32,7 +32,7 @@ build-me/test_advanced: tests/test_methanol_advanced.c $(SRC) $(HDR)
 build-me/%.o: src/%.c $(HDR)
 	@mkdir -p build-me
 	$(CC) $(CFLAGS) -UNDEBUG -Isrc -c $< -o $@
-build-me/test_plugin: tests/test_methanol_plugin.cpp tests/stubs/bmw_list.h src/methanol.cpp src/plugin_factory.h src/dash_models_MEthanol.h $(HDR) $(SRC:src/%.c=build-me/%.o)
+build-me/test_plugin: tests/test_methanol_plugin.cpp tests/stubs/bmw_list.h src/methanol_native.h src/dash_ctl.h src/methanol.cpp src/plugin_factory.h src/dash_models_MEthanol.h $(HDR) $(SRC:src/%.c=build-me/%.o)
 	$(CXX) $(CXXFLAGS) -UNDEBUG -Itests/stubs -Isrc $< $(filter %.o,$^) -lm -o $@
 build-me/test_persistence: tests/test_methanol_persistence.cpp src/methanol_native.h src/small_file.h src/diagnostic_worker.h src/worker_backoff.h src/gauge_core.h $(HDR) $(SRC:src/%.c=build-me/%.o)
 	$(CXX) $(CXXFLAGS) -UNDEBUG -Isrc $< $(filter %.o,$^) -lm -o $@

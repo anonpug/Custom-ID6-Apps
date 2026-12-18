@@ -492,7 +492,7 @@ problems.
 
 Plan your next ethanol blend directly in iDrive. MEthanol brings your current ethanol content, target blend and calculated gasoline/flex-fuel quantities together in one glanceable dashboard, with advanced controls grouped under OPTION.
 
-- **Live fuel data:** MHD+ active ethanol and estimated OBD fuel level on compatible vehicles, independent manual inputs, a recent ethanol trend and sensor stabilization indicators.
+- **Live fuel data:** MBoost ethanol readings and iDrive remaining liters with an OBD percentage fallback on compatible vehicles, independent manual inputs, a recent ethanol trend and sensor stabilization indicators.
 - **Smart refueling:** Full, partial or minimum-fill calculations, selectable blend tolerance, achievable ethanol range and an explicit Smart Blend suggestion when the selected target is unreachable.
 - **Tank capacity:** Enter the vehicle's nominal capacity manually or review an optional automatic estimate derived from supported BMW remaining-fuel and OBD percentage readings. Accepting a suggestion is always explicit.
 - **Target and fuel profiles:** Five dashboard shortcuts (E30, E40, E50, E60, E85), Custom directly opens Plan, three saved personal targets and three saved gasoline/flex-fuel composition pairs.
@@ -503,13 +503,13 @@ Plan your next ethanol blend directly in iDrive. MEthanol brings your current et
 
 Rotate to move between presets or menu items, press to select, and use OPTION and BACK for settings. The interactive prototype demonstrates a two-column category/options layout with remembered focus, horizontal tilt to switch columns, tilt up for Live Data and tilt down for Plan. These directional shortcuts require native RHMI event validation before activation.
 
-An optional read-only Drive view is implemented in the development candidate, disabled until the correct forward-gear signal is verified. Fuel-plan changes and confirmation require Park; the independent browser passenger calculator can prepare a draft on a phone without communicating with the vehicle.
+An optional read-only Drive view is implemented in the development candidate, disabled until the correct forward-gear signal is verified. Plan changes, confirmation and locking require fresh transmission Park and zero speed. The independent browser passenger calculator can prepare a draft on a phone without communicating with the vehicle.
 
 ### Using MEthanol
 
 Confirm the actual nominal tank capacity and measured pump compositions before calculating. The automatic capacity suggestion is not a direct tank-size reading; check it against the vehicle specification. MHD+ active ethanol may reflect an override, and OBD fuel level is an estimate. Use only blends supported by the tune and fuel system, and stop at the pump's automatic shutoff. MEthanol does not change engine settings.
 
-**Try it:** [Interactive offline HTML tester](docs/MEthanol/MEthanol-tester.html) — download and open in a browser. Includes controller simulation, manual/automatic capacity, Drive observation, passenger planning and simulated MTools accents.
+**Try it:** [Interactive offline HTML tester](docs/MEthanol/MEthanol-tester.html) — download and open in a browser. Includes controller simulation, manual/automatic capacity, separate Park and zero-speed controls, passenger planning and simulated MTools accents.
 
 **Availability:** Native QNX build, sensor/gear validation and installer integration are pending. Screenshots are PC-rendered previews. The development pack includes a standalone MTools map for the focus and selection outlines. Shared-map deployment, combined M Apps integration and native directional navigation remain release work. See [build and compatibility notes](docs/MEthanol/README.md) and [controller navigation](docs/MEthanol/CONTROLLER-NAVIGATION.md) for the implementation status.
 

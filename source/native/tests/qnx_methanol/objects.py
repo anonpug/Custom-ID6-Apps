@@ -55,9 +55,9 @@ def main():
     compile_one(cxx, HERE / "native.cpp", "native")
     compile_one(cxx, HERE / "loader.cpp", "probe")
     compile_one([*cxx, "-DME_UPSTREAM_CONTROL"], HERE / "loader.cpp", "reference")
-    # Synthetic inputs for descriptor loading only. Surface zero is invalid
+    # Synthetic ports for descriptor loading only. Surface zero is invalid
     # for deployment. The loader only reads the descriptor and never calls create.
-    compile_one([*cxx, '-DME_PARK_CDS_PAYLOAD="host-park"', "-DME_COLLECTOR_PORT=61001",
+    compile_one([*cxx, "-DME_COLLECTOR_PORT=61001",
                  "-DME_SCREEN_CONTROL_PORT=61002", "-DME_SCREEN_STATUS_PORT=61003",
                  "-DME_SCREEN_SURFACE=0"], "src/methanol.cpp", "methanol")
 

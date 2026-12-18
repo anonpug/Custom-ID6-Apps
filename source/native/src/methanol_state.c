@@ -35,13 +35,17 @@ void me_context_mode(me_state *s,unsigned visible,unsigned focused,unsigned park
  /* Leaving Park ends the fueling session, including a locked plan. */
  if(s->parked && !parked){s->verifying=0;s->locked=0;memset(&s->snapshot,0,sizeof s->snapshot);}
  if(s->parked && !parked){s->active_confirmed=s->pump_confirmed=s->tank_confirmed=0;s->manual_ethanol_set=s->manual_remaining_set=0;}
+ if(!visible || blocked || (s->parked&&!parked) || s->drive_view!=drive_view){
+  s->idrive.valid=0;
+  if(s->confirmed_idrive)s->tank_confirmed=0;
+ }
  s->visible=!!visible;s->focused=!!focused;s->parked=!!parked;s->drive_view=drive_view;s->blocked=!!blocked;
 }
 int me_update_prefs(me_state *s,const me_prefs *p){if(!can_edit(s)||s->locked||!me_prefs_valid(p))return 0;
  if(p->gas!=s->prefs.gas||p->flex!=s->prefs.flex)s->pump_confirmed=0;
  if(p->capacity!=s->prefs.capacity){s->tank_confirmed=0;s->manual_remaining_set=0;s->capacity_count=0;s->capacity_level_at=0;}
  if(p->ethanol_manual!=s->prefs.ethanol_manual){s->trend_count=0;s->active_confirmed=0;s->manual_ethanol_set=0;}
- if(p->level_manual!=s->prefs.level_manual){s->tank_confirmed=0;s->manual_remaining_set=0;s->capacity_count=0;s->capacity_level_at=0;}
+ if(p->level_manual!=s->prefs.level_manual){s->idrive.valid=0;s->tank_confirmed=0;s->manual_remaining_set=0;s->capacity_count=0;s->capacity_level_at=0;}
  s->prefs=*p;return 1;}
 int me_manual(me_state *s,unsigned ethanol,double v){if(!can_edit(s)||s->locked)return 0;
  if(ethanol){if(!s->prefs.ethanol_manual||!range(v,0,100))return 0;s->manual_ethanol=v;s->manual_ethanol_set=1;s->active_confirmed=0;}
@@ -53,7 +57,10 @@ int me_confirm(me_state *s,unsigned active,unsigned pump,unsigned tank,uint64_t 
  /* A new confirmation must refer to a present reading, never a blank or stale screen. */
  if((active&&!s->active_confirmed&&!v.has_ethanol)||(tank&&!s->tank_confirmed&&!v.has_level))return 0;
  if(active&&!s->active_confirmed)s->confirmed_ethanol=s->ethanol.value;
- if(tank&&!s->tank_confirmed)s->confirmed_level=s->level.value;
+ if(tank&&!s->tank_confirmed){
+  s->confirmed_idrive=v.from_idrive;
+  s->confirmed_level=v.remaining;
+ }
  s->active_confirmed=!!active;s->pump_confirmed=!!pump;s->tank_confirmed=!!tank;return 1;
 }
 static int fresh(me_sample x,uint64_t now,uint64_t opened,uint64_t max_age){return x.valid && x.at>=opened && x.at<=now && now-x.at<max_age && range(x.value,0,100);}
@@ -79,6 +86,24 @@ int me_parse_fuel_liters(const char *payload,double *liters){
  }
  if(!token(&p,"}")||!token(&p,"}")||*skip_ws(p)||!range(l,0,200))return 0;
  *liters=l;return 1;
+}
+/* iDrive and the collector have separate lifetimes. Never refresh the
+ * iDrive timestamp with an OBD frame, or treat zero as an empty tank. */
+static int idrive_fresh(const me_state *s,uint64_t now){
+ const me_sample x=s->idrive;
+ return !s->prefs.level_manual && x.valid && x.at<=now &&
+        now-x.at<15000 && x.value>0 && x.value<=s->prefs.capacity;
+}
+void me_idrive_fuel(me_state *s,uint64_t now,const char *payload){
+ double liters=0;
+ /* A subscription can deliver its first value before the Park check.
+    Cache it only for this visible session. me_get still requires context. */
+ if(!s->visible||s->blocked||s->locked||s->prefs.level_manual||now<s->opened)return;
+ int valid=me_parse_fuel_liters(payload,&liters)&&liters>0&&liters<=150;
+ if(s->tank_confirmed && (s->confirmed_idrive ?
+    (!idrive_fresh(s,now)||!valid||s->confirmed_level!=liters) :
+    (valid&&liters<=s->prefs.capacity)))s->tank_confirmed=0;
+ s->idrive.valid=valid;s->idrive.at=now;s->idrive.value=liters;
 }
 void me_capacity_observe(me_state *s,uint64_t now,const char *payload){
  double liters,capacity;unsigned n=s->capacity_count;
@@ -113,8 +138,12 @@ void me_expire_live(me_state *s,uint64_t now){
   if(!s->prefs.ethanol_manual)s->active_confirmed=0;
   s->ethanol.valid=0;s->trend_count=0;
  }
+ if(s->idrive.valid && (now<s->idrive.at || now-s->idrive.at>=15000)){
+  s->idrive.valid=0;
+  if(s->confirmed_idrive&&!s->prefs.level_manual)s->tank_confirmed=0;
+ }
  if(gap || now<s->level.at || now-s->level.at>=3500){
-  if(!s->prefs.level_manual)s->tank_confirmed=0;
+  if(!s->prefs.level_manual&&!s->confirmed_idrive)s->tank_confirmed=0;
   s->level.valid=0;s->capacity_count=0;s->capacity_level_at=0;
  }
 }
@@ -129,7 +158,7 @@ void me_samples(me_state *s,uint64_t now,uint64_t at,me_sample e,me_sample l){
  if(l.at>at||!fresh(l,now,s->opened,3500)){s->level.valid=0;s->capacity_count=0;s->capacity_level_at=0;}
  /* Keep the original confirmation as the reference, even across page
     switches. A series of small changes must not move that reference. */
- if(!s->prefs.level_manual&&(!s->level.valid||s->level.value!=s->confirmed_level))
+ if(!s->prefs.level_manual&&!s->confirmed_idrive&&(!s->level.valid||s->level.value*s->prefs.capacity/100.!=s->confirmed_level))
   s->tank_confirmed=0;
  if(!s->prefs.ethanol_manual&&s->ethanol.valid&&
     floor(s->ethanol.value+.5)!=floor(s->confirmed_ethanol+.5))
@@ -148,15 +177,16 @@ me_view me_get(const me_state *s,uint64_t now){me_view v;me_status st;me_input p
  if(!can_observe(s)){v.phase=ME_NOT_PARKED;return v;}
  if(s->parked && s->locked){v=s->snapshot;v.phase=ME_LOCKED;return v;}
  v.has_ethanol=s->prefs.ethanol_manual?(s->parked && s->manual_ethanol_set):(s->last_frame && now>=s->last_frame && now-s->last_frame<2500 && fresh(s->ethanol,now,s->opened,6500));
- v.has_level=s->prefs.capacity>0 && (s->prefs.level_manual?(s->parked && s->manual_remaining_set):(s->last_frame && now>=s->last_frame && now-s->last_frame<2500 && fresh(s->level,now,s->opened,3500)));
+ v.from_idrive=idrive_fresh(s,now);
+ v.has_level=v.from_idrive || (s->prefs.capacity>0 && (s->prefs.level_manual?(s->parked && s->manual_remaining_set):(s->last_frame && now>=s->last_frame && now-s->last_frame<2500 && fresh(s->level,now,s->opened,3500))));
  if(v.has_ethanol)v.ethanol=s->prefs.ethanol_manual?s->manual_ethanol:s->ethanol.value;
- if(v.has_level)v.remaining=s->prefs.level_manual?s->manual_remaining:s->level.value*s->prefs.capacity/100.;
+ if(v.has_level)v.remaining=v.from_idrive?s->idrive.value:s->prefs.level_manual?s->manual_remaining:s->level.value*s->prefs.capacity/100.;
  if(!can_edit(s)){v.phase=ME_NOT_PARKED;return v;}
  if(s->prefs.capacity==0){v.phase=ME_SET_CAPACITY;return v;}
  if(!v.has_ethanol||!v.has_level)return v;
  if(!s->active_confirmed){v.phase=ME_CONFIRM_ETHANOL;return v;}
  if(!s->pump_confirmed){v.phase=ME_CONFIRM_PUMP;return v;}
- if(!s->tank_confirmed){v.phase=ME_CONFIRM_TANK;return v;}
+ if(!s->tank_confirmed||(!s->prefs.level_manual&&(v.from_idrive!=s->confirmed_idrive||v.remaining!=s->confirmed_level))){v.phase=ME_CONFIRM_TANK;return v;}
  v.input.capacity=s->prefs.capacity;v.input.remaining=v.remaining;v.input.current_pct=v.ethanol;v.input.target_pct=s->prefs.target;v.input.gas_pct=s->prefs.gas;v.input.flex_pct=s->prefs.flex;
  v.input.final_volume=!s->prefs.minimum&&s->prefs.fill>0?v.remaining+s->prefs.fill:s->prefs.capacity;
  /* Do not silently reduce the user's requested partial fill. */
@@ -176,7 +206,7 @@ int me_lock(me_state *s,uint64_t now){
  memmove(s->prefs.history+1,s->prefs.history,n*sizeof r);s->prefs.history[0]=r;s->prefs.history_count=n+1;
  s->snapshot=v;s->locked=1;return 1;
 }
-int me_reset(me_state *s,uint64_t now){if(!can_edit(s))return 0;s->locked=0;s->verifying=0;memset(&s->snapshot,0,sizeof s->snapshot);s->active_confirmed=s->pump_confirmed=s->tank_confirmed=0;s->manual_ethanol_set=s->manual_remaining_set=0;me_invalidate_live(s);s->opened=now;return 1;}
+int me_reset(me_state *s,uint64_t now){if(!can_edit(s))return 0;s->locked=0;s->verifying=0;memset(&s->snapshot,0,sizeof s->snapshot);s->active_confirmed=s->pump_confirmed=s->tank_confirmed=0;s->manual_ethanol_set=s->manual_remaining_set=0;me_invalidate_live(s);s->idrive.valid=0;s->opened=now;return 1;}
 int me_smart_target(me_state *s,uint64_t now){
  me_view v=me_get(s,now);me_prefs p=s->prefs;double lo,hi;
  if(v.phase!=ME_IMPOSSIBLE)return 0;

@@ -1296,6 +1296,28 @@ static int read_upper_pid(struct diag_link *link, int *check_support, uint32_t *
 int boost_alert_tone(void);   /* boost_tone.c: the soft alert chime, in its own short-lived process */
 #endif
 
+#include "methanol_park.h"
+/* MEthanol only. Reuse the gated lighting worker's two read-only checks
+ * without running a lighting session or changing the MBoost frame format. */
+static int me_report_park(struct diag_link *link,int up,uint64_t now) {
+    static const unsigned char gear[]={0x22,0xda,0x2e},gear_prefix[]={0x62,0xda,0x2e};
+    static const unsigned char speed[]={0x01,0x0d},speed_prefix[]={0x41,0x0d};
+    unsigned char reply[64];
+    unsigned negative=0;
+    me_park_report report={now,ME_PARK_MAGIC,0};
+    if(up && diag_link_hold(link)){
+        int n=diag_link_request(link,0x18,gear,sizeof gear,gear_prefix,sizeof gear_prefix,
+                                reply,sizeof reply,180,&negative);
+        if(me_park_reply(reply,n)){
+            n=diag_link_request(link,0x12,speed,sizeof speed,speed_prefix,sizeof speed_prefix,
+                                reply,sizeof reply,180,&negative);
+            report.stationary=me_stopped_reply(reply,n);
+        }
+        diag_link_release(link);
+    }
+    return write(STDOUT_FILENO,&report,sizeof report)==(ssize_t)sizeof report;
+}
+
 static uint64_t signal_mask(const char *s) {
     char *end; unsigned long long n = strtoull(s, &end, 10);
     if (!*s || *end || !n || n > BD_ALL) { fprintf(stderr, "Invalid number: %s\n", s); exit(2); }
@@ -1361,11 +1383,13 @@ int main(int argc, char **argv) {
     uint64_t due[sizeof dids/sizeof dids[0]] = {0};
     uint64_t failed_until[sizeof dids/sizeof dids[0]] = {0};
     uint64_t discover_at=0;
-    uint64_t next_ethanol=0;
+    uint64_t next_ethanol=0, next_park=0;
+    int me_park=0;
     int scanned=0;
     for (i = 1; i < (unsigned)argc; ++i) {
         if (!strcmp(argv[i], "--demo")) demo = 1;
         else if (!strcmp(argv[i], "--session")) session = 1;
+        else if (!strcmp(argv[i],"--me-park")) me_park=1;
         else if (!strcmp(argv[i], "--signals") && i+1 < (unsigned)argc) selected = signal_mask(argv[++i]);
         else if (!strcmp(argv[i], "--trace")) trace_reads = 1;
         else if (!strcmp(argv[i], "--no-trans")) no_trans = 1;
@@ -1377,6 +1401,7 @@ int main(int argc, char **argv) {
     }
     if ((!host && !demo) || (host && demo)) { fprintf(stderr, "Choose --host or --demo, never both.\n"); return 2; }
     signal(SIGINT, stop); signal(SIGTERM, stop); signal(SIGPIPE, SIG_IGN);
+    if (me_park && (!session || demo || no_trans || isatty(STDOUT_FILENO))) return 2;
     if (session && (parent <= 1 || demo)) return 2;
     /* Once, at start-up, not inside the loop below: it reconnects every
        DIAGNOSTIC_RETRY_MS/_YIELD_MS (a few hundred ms), far too often for a
@@ -1445,6 +1470,11 @@ int main(int argc, char **argv) {
                below never runs while the link is down, so check here and exit; the
                plugin restarts the worker and the fresh process can choose MOST. */
             if (!up && diag_link_lost(&link)) { most_lost=1; running=0; diag_running=0; }
+            if(me_park && start>=next_park){
+                uint64_t now=bd_mono_ms();
+                if(!me_report_park(&link,up,now))break;
+                next_park=now+500;
+            }
             int stopped = 0;   /* the DID scan ended early on a lost link: no OBD reads this cycle */
             (void)sizeof(diesel_tables_fit);
             /* Petrol DME or diesel DDE, once (issue 26): no DME read goes out before it is known. A tunnel that never

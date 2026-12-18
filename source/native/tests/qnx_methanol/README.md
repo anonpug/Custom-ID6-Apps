@@ -1,6 +1,6 @@
 # Isolated MEthanol ARM test
 
-These tests exercise QNX 6.5 in software emulation. Keep every object, boot image and private library outside the source tree. **Never install the test plugin.** It uses synthetic Park text and ports, with surface zero. It cannot run as an in-car dashboard. The production build still requires the reviewed header and licensed QNX compiler.
+These tests exercise QNX 6.5 in software emulation. Keep every object, boot image and private library outside the source tree. **Never install the test plugin.** It uses test ports and surface zero. The peer sends synthetic Park reports. It cannot run as an in-car dashboard. The production build still requires the reviewed header and licensed QNX compiler.
 
 ## What ran
 
@@ -35,7 +35,7 @@ The remaining steps require an external VM harness. They describe the local run 
 
 1. In a disposable Linux builder, place the objects, `link.sh`, local `test.build`, the armle-v7 CRT objects, `libcS.a`, SDK math/socket/C shared libraries and private BMW framework dependencies in `/w`. Expose the SDK's ARM EABI linker as `armld`. Run `sh /w/link.sh` with `/w` as the working directory. The old linker warns about EABI attribute 34. The compiler script checks the object metadata for strict alignment before linking.
 2. Use the toolchain's QEMU BSP and `mkifs` workflow with its matching startup library, serial driver and QNX kernel. Use the captured runtime libraries for execution, including both C++ runtimes. Include the binaries from the link step, the matching upstream MBoost control library, all transitive dependencies and the **same** pack used for the host hash file. Do not share the IFS or temporary guest filesystem.
-3. Include `/proc/boot/mepeer` with `[data=copy]` so the worker can launch repeatedly. Link `/lib/libc.so.3`, `/lib/libm.so.2` and `/lib/libsocket.so.3` to the corresponding files under `/proc/boot`. The worker sets its own library path. The peer checks the collector arguments and sends synthetic readings without connecting to a gateway. Enable only loopback in the disconnected guest. After the serial console and loopback are ready, use this startup script sequence inside the image. Keep the verbose process exit reports enabled.
+3. Include `/proc/boot/mepeer` with `[data=copy]` so the worker can launch repeatedly. Link `/lib/libc.so.3`, `/lib/libm.so.2` and `/lib/libsocket.so.3` to the corresponding files under `/proc/boot`. The worker sets its own library path. The peer checks the collector arguments and sends synthetic readings without connecting to a gateway. Include the QNX pipe manager. Start `pipe &` and wait for `/dev/pipe` before the checks. Enable only loopback in the disconnected guest. After the serial console and loopback are ready, use this startup script sequence inside the image. Keep the verbose process exit reports enabled.
 
 ```text
 display_msg "@@QNXRUN-START@@"

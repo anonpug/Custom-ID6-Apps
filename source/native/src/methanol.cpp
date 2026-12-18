@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 /* Native PluginApp candidate for CalgonDD/Custom-ID6-Apps. Requires verified
- * CDS Park payload and maintainer-reserved ports before a target build. */
+ * transmission Park and zero speed plus maintainer-reserved ports before a target build. */
 #ifndef HMI_RESCUE_APP
 #define HMI_RESCUE_APP "MEthanol"
 #endif
@@ -13,9 +13,6 @@
 #include <stdlib.h>
 #ifdef ME_TARGET_CONFIG
 #include ME_TARGET_CONFIG
-#endif
-#ifndef ME_PARK_CDS_PAYLOAD
-#error Define ME_PARK_CDS_PAYLOAD from verified target CDS data; never guess gear codes
 #endif
 #ifdef ME_TARGET_CONFIG
 #if !defined(__QNXNTO__) || !defined(__arm__) || __GNUC__ != 4 || __GNUC_MINOR__ != 4 || __GNUC_PATCHLEVEL__ != 2 || defined(__clang__)
@@ -54,7 +51,6 @@
 namespace {
 // dash_narrow uses a 160-byte buffer. Never allow a truncated prefix or an
 // empty CDS event to stand in for a verified gear.
-typedef char ParkPayloadFits[(sizeof(ME_PARK_CDS_PAYLOAD)>1 && sizeof(ME_PARK_CDS_PAYLOAD)<=160)?1:-1];
 #ifdef ME_DRIVE_CDS_PAYLOAD
 typedef char DrivePayloadFits[(sizeof(ME_DRIVE_CDS_PAYLOAD)>1 && sizeof(ME_DRIVE_CDS_PAYLOAD)<=160)?1:-1];
 #endif
@@ -93,7 +89,7 @@ class MEthanol:public bmw::PluginApp {
     bool main()const{return (visible_&1u)!=0;}
     bool settings()const{return (visible_&~1u)!=0;}
     bool active()const{return (visible_&focused_)!=0;}
-    bool editable()const{return active()&&park_&&!pdc_&&!dash_.contextBlocked();}
+    bool editable()const{return active()&&park_&&native_.verified(bd_mono_ms())&&!pdc_&&!dash_.contextBlocked();}
     // Forward-gear observation only on the dashboard or Live Data page (state 528).
     void context(){const bool view=drive_&&!drive_paused_&&((visible_&focused_)&(1u|(1u<<9)));native_.context(visible_!=0,active(),park_,view,pdc_||dash_.contextBlocked(),bd_mono_ms());}
     void schedule(){if(scheduled_)return;scheduled_=true;bmw::Parcel d;d.writeUInt32(kPoll);d.writeUInt32(generation_);post(bmw::Message(kDataUpdate,d),100u);}
@@ -134,13 +130,18 @@ class MEthanol:public bmw::PluginApp {
         if(main()&&focused_==1u&&!pdc_&&!dash_.contextBlocked()&&knob_!=I){knob_=I;schedule();}
         return true;
     }
-    bool onGear(const bmw::BasicString<unsigned short>&v){char t[160];dash_narrow(v,t,sizeof t);dash_.onGear(t);const bool p=cdsMatches(v.raw(),ME_PARK_CDS_PAYLOAD);
+    bool onGear(const bmw::BasicString<unsigned short>&v){
+      char t[160];dash_narrow(v,t,sizeof t);dash_.onGear(t);
       bool drive=false;
 #ifdef ME_DRIVE_CDS_PAYLOAD
-      // Maintainer-reviewed exact forward-gear payload; default is disabled.
-      drive=!p&&cdsMatches(v.raw(),ME_DRIVE_CDS_PAYLOAD);
+      drive=cdsMatches(v.raw(),ME_DRIVE_CDS_PAYLOAD);
 #endif
-      if(p!=park_||drive!=drive_){park_=p;drive_=drive;invalidate();schedule();}return true;}
+      // No CDS text grants Park. A gear event cancels queued changes until
+      // a later pair of transmission and speed replies arrives.
+      native_.invalidatePark(bd_mono_ms());
+      native_.state.idrive.valid=0;
+      park_=false;drive_=drive;invalidate();schedule();return true;
+    }
     bool onPdc(const bmw::BasicString<unsigned short>&v){char t[160];dash_narrow(v,t,sizeof t);dash_.onPdc(t);const bool p=!pdcClear(v);if(p!=pdc_){
         pdc_=p;
         if(p)dash_.focus(false);
@@ -152,13 +153,28 @@ class MEthanol:public bmw::PluginApp {
       if(!park_&&drive_)drive_paused_=true;
       context();
       schedule();return true;}
+    bool onFuel(const bmw::BasicString<unsigned short>&v){
+        char t[256];dash_narrow(v,t,sizeof t);
+        const uint64_t now=bd_mono_ms();
+        const char *payload=cdsMatches(v.raw(),t)?t:"";
+        me_state &s=native_.state;
+        const me_view before=me_get(&s,now);
+        me_idrive_fuel(&s,now,payload);
 #if defined(ME_ENABLE_CDS_CAPACITY) && ME_ENABLE_CDS_CAPACITY
-    bool onFuel(const bmw::BasicString<unsigned short>&v){char t[256];dash_narrow(v,t,sizeof t);me_capacity_observe(&native_.state,bd_mono_ms(),t);schedule();return true;}
+        me_capacity_observe(&s,now,payload);
 #endif
+        const me_view after=me_get(&s,now);
+        if(before.from_idrive!=after.from_idrive||before.remaining!=after.remaining)discardTankActions();
+        schedule();return true;
+    }
+    void discardTankActions(){
+        unsigned n=0;
+        for(unsigned i=0;i<pending_count_;++i)
+            if(pending_[i]!=26&&pending_[i]!=5)pending_[n++]=pending_[i];
+        pending_count_=n;
+    }
     void registerData(){typedef bmw::Delegate<bool,const bmw::BasicString<unsigned short>&> D;D d;d.m_obj=this;d.m_exec=&D::execImpl<MEthanol,&MEthanol::onGear>;bmw::BasicString<char> gear("driving.gear");cdsAddPropertyChangedEventHandler(gear,0,d);d.m_exec=&D::execImpl<MEthanol,&MEthanol::onPdc>;bmw::BasicString<char> pdc("sensors.PDCStatus");cdsAddPropertyChangedEventHandler(pdc,0,d);d.m_exec=&D::execImpl<MEthanol,&MEthanol::onContext>;bmw::BasicString<char> ctx("hmi.graphicalContext");cdsAddPropertyChangedEventHandler(ctx,0,d);
-#if defined(ME_ENABLE_CDS_CAPACITY) && ME_ENABLE_CDS_CAPACITY
       d.m_exec=&D::execImpl<MEthanol,&MEthanol::onFuel>;bmw::BasicString<char> fuel("sensors.fuel");cdsAddPropertyChangedEventHandler(fuel,0,d);
-#endif
       registered_=true;}
     void applyOne(unsigned a,uint64_t now){if(!editable())return;me_state &s=native_.state;me_prefs p=s.prefs;double step=p.units?1.:0.3785411784;
       if(a<5)p.target=kPreset[a];else if(a==5){if(me_lock(&s,now))save_pending_=true;return;}else if(a==6){me_reset(&s,now);return;}
@@ -253,10 +269,10 @@ class MEthanol:public bmw::PluginApp {
             const unsigned ids[]={403, 404, 407, 408, 409};
             if(s.manual_remaining_set)snprintf(v[0],96,"Manual level %.1f %s",s.manual_remaining*f,u);else snprintf(v[0],96,"Manual level not entered");
             if(s.manual_ethanol_set)snprintf(v[1],96,"Manual ethanol E%.0f",s.manual_ethanol);else snprintf(v[1],96,"Manual ethanol not entered");
-            if(p.ethanol_manual||!view.has_ethanol)snprintf(v[2],96,"Ethanol: %s",p.ethanol_manual?"manual":"MHD+ active - waiting/unavailable");
-            else snprintf(v[2],96,"MHD+ active E%.1f - check for override",view.ethanol);
-            if(p.level_manual||!view.has_level)snprintf(v[3],96,"Fuel level: %s",p.level_manual?"manual":"OBD level - waiting/unavailable");
-            else snprintf(v[3],96,"OBD estimate %.1f / %.1f %s",view.remaining*f,p.capacity*f,u);
+            if(p.ethanol_manual||!view.has_ethanol)snprintf(v[2],96,"Ethanol: %s",p.ethanol_manual?"manual":"Live ethanol - waiting/unavailable");
+            else snprintf(v[2],96,"Live ethanol E%.1f - check for override",view.ethanol);
+            if(p.level_manual||!view.has_level)snprintf(v[3],96,"Fuel level: %s",p.level_manual?"manual":"waiting/unavailable");
+            else snprintf(v[3],96,"%s %.1f / %.1f %s",view.from_idrive?"iDrive":"OBD estimate",view.remaining*f,p.capacity*f,u);
             snprintf(v[4],96,"Confirm active %s / pump %s / tank %s",s.active_confirmed?"yes":"no",s.pump_confirmed?"yes":"no",s.tank_confirmed?"yes":"no");
             sendSettings(ids,v,budget);
             break;
@@ -306,16 +322,22 @@ class MEthanol:public bmw::PluginApp {
       }}
     }
     void tick(){HmiTraceCall scope("MEthanol","tick",this,generation_,!dash_.available());const uint64_t now=bd_mono_ms();if(!registered_)registerData();
+      if(native_.state.idrive.valid&&now>=native_.state.idrive.at&&now-native_.state.idrive.at>=15000)discardTankActions();
       me_expire_live(&native_.state,now);
-      const me_sample ethanol=native_.state.ethanol,level=native_.state.level;
+      const me_sample ethanol=native_.state.ethanol;
+      const me_view before=me_get(&native_.state,now);
       native_.receive(now);
+      const bool parked=native_.readPark(now)&&!drive_&&!dash_.reversing()&&!pdc_&&
+                        !dash_.contextBlocked()&&active();
+      if(parked!=park_){park_=parked;invalidate();}
+      const me_view after=me_get(&native_.state,now);
       // A confirm press belongs to the value the user saw before this tick.
       unsigned kept=0;
       for(unsigned i=0;i<pending_count_;++i){
           if((pending_[i]==24&&!native_.state.prefs.ethanol_manual&&
               (!ethanol.valid||ethanol.value!=native_.state.ethanol.value))||
              (pending_[i]==26&&!native_.state.prefs.level_manual&&
-              (!level.valid||level.value!=native_.state.level.value))){
+              (!before.has_level||before.from_idrive!=after.from_idrive||before.remaining!=after.remaining))){
               continue;
           }
           pending_[kept++]=pending_[i];
@@ -344,7 +366,7 @@ public:
 #ifdef HMI_RESCUE
       rescue_start();
 #endif
-      native_.init();dash_.init(this,kDash);dash_.focus(false);typedef bmw::Delegate<bool,const bmw::Parcel&> A;typedef bool(*H)(void*,const bmw::Parcel&);A a;a.m_obj=this;
+      native_.monitorPark();native_.init();dash_.init(this,kDash);dash_.focus(false);typedef bmw::Delegate<bool,const bmw::Parcel&> A;typedef bool(*H)(void*,const bmw::Parcel&);A a;a.m_obj=this;
       #define SHOW(i) &A::execImpl<MEthanol,&MEthanol::show<i> >
 #define FOCUS(i) &A::execImpl<MEthanol,&MEthanol::focus<i> >
       static const H shows[]={SHOW(0),SHOW(1),SHOW(2),SHOW(3),SHOW(4),SHOW(5),SHOW(6),SHOW(7),SHOW(8),SHOW(9),SHOW(10)};static const H focuses[]={FOCUS(0),FOCUS(1),FOCUS(2),FOCUS(3),FOCUS(4),FOCUS(5),FOCUS(6),FOCUS(7),FOCUS(8),FOCUS(9),FOCUS(10)};
