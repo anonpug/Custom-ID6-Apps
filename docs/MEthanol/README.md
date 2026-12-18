@@ -57,6 +57,8 @@ The dispatcher test uses synthetic Park and speed evidence. A gear notification 
 4. Follow the [private input checks and development build instructions](../../source/native/MEthanol-DEVELOPMENT.md#private-input-and-arm-compatibility-checks). The Python builder and shell entry point need Python 3 with pyelftools. The captured P18362I frameworks passed the profile and static ARM symbol checks. Target compilation still requires licensed QNX SDP 6.5, ARM GCC 4.4.2 and an absolute `ME_CONFIG_HEADER` containing the maintainer-reserved `ME_COLLECTOR_PORT`, `ME_SCREEN_CONTROL_PORT`, `ME_SCREEN_STATUS_PORT`, and nonzero `ME_SCREEN_SURFACE`. Verify shared lease and worker coexistence, controller behavior and target lifecycle before installer registration or recovery work.
 5. Run native compilation, upstream host/regression suite, then a parked vehicle test with a recovery plan. Verify camera/PDC preemption, focus changes, stale/missing samples, sleep/resume, persistent settings, reboot, and prolonged stability. Review before submission to CalgonDD.
 
+For the compiler preflight, guarded configuration proposal, and remaining recovery and trial checks, see [First native vehicle trial](VEHICLE-TRIAL.md). The proposal is not a reserved or installer-approved configuration.
+
 ## Contribution workflow
 Keep all commits on `feature/m-ethanol`. Review the diff against main, run the host and upstream regression suites, and do not register the candidate in the installer until the target release gates have passed. No force pushes. No changes to upstream or main.
 

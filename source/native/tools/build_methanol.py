@@ -204,10 +204,45 @@ def build(qcc, header, frameworks, runtime, use_runtime, exports):
     print("Development binaries only:", out)
 
 
+def target_header():
+    header = Path(os.environ.get("ME_CONFIG_HEADER", ""))
+    if not header.is_absolute() or not header.is_file():
+        raise ValueError("ME_CONFIG_HEADER must name an absolute, reviewed target configuration header")
+    if header.suffix != ".h":
+        raise ValueError("Use a reviewed .h file, not the proposal template")
+    # Do not count a copied but deliberately disabled proposal as ready.
+    if "#error Review and reserve MEthanol ports and surface" in header.read_text(encoding="utf-8"):
+        raise ValueError("Target configuration still contains the unreviewed proposal guard")
+    return header
+
+
+def preflight(firmware, frameworks, runtime):
+    """Report every independent build prerequisite; do not stage or install."""
+    checks = (
+        ("Matching private input pair", lambda: check_inputs(frameworks, runtime, firmware)),
+        ("Licensed target compiler probe", lambda: check_compiler(compiler())),
+        ("Reviewed config file present (values checked at compile time)", target_header),
+    )
+    passed = True
+    for label, check in checks:
+        try:
+            check()
+        except (OSError, ValueError, ELFError, subprocess.CalledProcessError) as exc:
+            print(f"BLOCKED: {label}: {exc}")
+            passed = False
+        else:
+            print(f"PASS: {label}")
+    print("Build prerequisites passed." if passed else "Development build is blocked.")
+    print("No vehicle connection, installer registration, payload staging or deployment performed. "
+          "A passing build preflight is not vehicle approval.")
+    return passed
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check-inputs", action="store_true")
+    mode.add_argument("--preflight", action="store_true", help="Report all build prerequisites for an exact firmware")
     mode.add_argument("--check-compiler", action="store_true", help="Probe SDP without private BMW inputs")
     mode.add_argument("--check-linked", type=Path, nargs=3, metavar=("PLUGIN", "COLLECTOR", "SCREEN"),
                       help="Check direct imports against a full private runtime including libc.so.3")
@@ -222,6 +257,12 @@ def main():
     obj = args.check_object.resolve() if args.check_object else None
     frameworks = Path(os.environ.get("NBTEVO_FRAMEWORKS_DIR", ROOT / "frameworks")).resolve()
     runtime = Path(os.environ.get("NBTEVO_RUNTIME_DIR", ROOT / "runtime")).resolve()
+    if args.preflight:
+        if not args.firmware:
+            parser.error("--preflight requires --firmware")
+        if not preflight(args.firmware, frameworks, runtime):
+            raise SystemExit(1)
+        return
     exports, use_runtime = check_inputs(frameworks, runtime, args.firmware)
     if args.check_linked:
         check_linked(args.check_linked, frameworks, runtime, exports)
@@ -229,12 +270,13 @@ def main():
         check_plugin(obj, exports, relocatable=True)
     elif not args.check_inputs:
         qcc = compiler()
-        header = Path(os.environ.get("ME_CONFIG_HEADER", ""))
         errors = []
         if not qcc:
             errors.append("Missing QNX compiler (qcc)")
-        if not header.is_absolute() or not header.is_file():
-            errors.append("ME_CONFIG_HEADER must name an absolute, reviewed target configuration header")
+        try:
+            header = target_header()
+        except (OSError, ValueError) as exc:
+            errors.append(str(exc))
         if errors:
             raise ValueError("\n".join(errors))
         os.chdir(ROOT)

@@ -37,6 +37,29 @@ class BuildTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unexpected direct dependency"):
                 builder.check_linked(paths, Path("."), Path("."), set())
 
+    def test_preflight_reports_all_independent_blockers(self):
+        with patch.object(builder, "check_inputs", side_effect=ValueError("wrong pair")) as inputs, \
+                patch.object(builder, "compiler", return_value=None), \
+                patch.object(builder, "target_header", side_effect=ValueError("no review")) as header, \
+                patch("builtins.print") as output:
+            self.assertFalse(builder.preflight("firmware", Path("frameworks"), Path("runtime")))
+            inputs.assert_called_once_with(Path("frameworks"), Path("runtime"), "firmware")
+            header.assert_called_once()
+            messages = " ".join(str(call.args) for call in output.call_args_list)
+            for reason in ("wrong pair", "Missing QNX compiler", "no review", "No vehicle connection"):
+                self.assertIn(reason, messages)
+
+    def test_target_header_rejects_review_template(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "candidate.h"
+            p.write_bytes((builder.ROOT / "config/MEthanol-target.h.example").read_bytes())
+            with patch.dict(os.environ, {"ME_CONFIG_HEADER": str(p)}):
+                with self.assertRaisesRegex(ValueError, "unreviewed proposal"):
+                    builder.target_header()
+            p.write_text("#define ME_SCREEN_SURFACE 1318\n")
+            with patch.dict(os.environ, {"ME_CONFIG_HEADER": str(p)}):
+                self.assertEqual(builder.target_header(), p)
+
     def test_compiler_probe_needs_no_vehicle_files(self):
         with self.assertRaisesRegex(ValueError, "Missing QNX compiler"):
             builder.check_compiler(None)

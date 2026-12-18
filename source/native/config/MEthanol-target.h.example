@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: MIT
+// Proposed assignments for feature/m-ethanol, upstream main 2043ab9.
+// This is a review template, NOT an approved vehicle configuration.
+// Recheck against the current source, installed apps and live LayerManager
+// inventory; have the maintainer reserve these slots before enabling a build.
+#error Review and reserve MEthanol ports and surface before using this header
+#define ME_COLLECTOR_PORT 42929
+#define ME_SCREEN_CONTROL_PORT 42930
+#define ME_SCREEN_STATUS_PORT 42931
+#define ME_SCREEN_SURFACE 1318
+// Do not define ME_DRIVE_CDS_PAYLOAD or ME_ENABLE_CDS_CAPACITY for the first trial.
+// The default requires independent fresh Park and zero speed for interaction.
